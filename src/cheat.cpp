@@ -1,50 +1,35 @@
-#include "haxsdk/core/core.h"
-#include "haxsdk/graphics/gfx_dx11.h"
-#include "haxsdk/ini.h"
 #include "pch.h"
+
+#include "haxsdk/graphics/gfx_dx11.h"
+#include "haxsdk/hooks/hook.h"
+#include "haxsdk/unity/unity.h"
 
 #include "storage.h"
 #include "overlay/localization.h"
 
-extern void HookGraphics();
-extern void UnhookGraphics();
+extern void HookGraphicsDx11();
+extern void UnhookGraphicsDx11();
 extern void HookWinProcs();
 extern void UnhookWinProcs();
 extern void HookGameFuncs();
 extern void UnhookGameFuncs();
 
-static BOOL GetLocalLowGamePath(WCHAR* outBuffer, DWORD bufferSize) 
+static Path GetGameDataDir()
 {
-    PWSTR pszAppDataPath = NULL;
-    HRESULT hr = SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, NULL, &pszAppDataPath);
-    if (FAILED(hr)) return FALSE;
-
-    BOOL bSuccess = FALSE;
-
-    PathRemoveFileSpecW(pszAppDataPath);
-    PathCombineW(outBuffer, pszAppDataPath, L"Local");
-    CoTaskMemFree(pszAppDataPath);
-    return bSuccess;
+    Path dir = FileSystem::LocalAppData();
+    dir.Append(L"Talok").Append(L"REPO");
+    FileSystem::CreateDir(dir);
+    return dir;
 }
 
-static void GetConfigPath(WCHAR path[])
+static Path GetConfigPath()
 {
-    GetLocalLowGamePath(path, MAX_PATH);
-    PathAppendW(path, L"Talok");
-    CreateDirectoryW(path, 0);
-    PathAppendW(path, L"REPO");
-    CreateDirectoryW(path, 0);
-    PathAppendW(path, L"config.ini");
+    return GetGameDataDir().Append(L"config.ini");
 }
 
-static void GetLogPath(WCHAR path[])
+static Path GetLogPath()
 {
-    GetLocalLowGamePath(path, MAX_PATH);
-    PathAppendW(path, L"Talok");
-    CreateDirectoryW(path, 0);
-    PathAppendW(path, L"REPO");
-    CreateDirectoryW(path, 0);
-    PathAppendW(path, L"logs.txt");
+    return GetGameDataDir().Append(L"logs.txt");
 }
 
 #define WIDEN_IMPL(x) L##x
@@ -55,8 +40,7 @@ static void GetLogPath(WCHAR path[])
 
 static void SetupIni()
 {
-    c16 path[MAX_PATH]{};
-    GetConfigPath(path);
+    Path path = GetConfigPath();
     Ini::Init(path);
 
     INI_BOOL(L"Settings", UseConsole);
@@ -159,7 +143,7 @@ static BOOL CALLBACK EnumGameWindowsProc(HWND hwnd, LPARAM lParam)
             WCHAR ownerTitle[128]{};
             ::GetWindowTextW(hwnd, ownerTitle, ARRAYSIZE(ownerTitle));
 
-            Core::Log(L"[WinFind] own top-level window: hwnd=%p class=%ls title=\"%ls\" visible=%d",
+            Log::Info(L"[WinFind] own top-level window: hwnd=%p class=%ls title=\"%ls\" visible=%d",
                 hwnd, className[0] != L'\0' ? className : L"?", ownerTitle, (int)(::IsWindowVisible(hwnd) == TRUE));
         }
     }
@@ -184,7 +168,7 @@ static BOOL CALLBACK EnumGameWindowsProc(HWND hwnd, LPARAM lParam)
 
     if (search->LogCandidates)
     {
-        Core::Log(
+        Log::Info(
             L"[WinFind] candidate hwnd=%p class=%ls title=\"%ls\" pid=%u tid=%u ours=%d visible=%d minimized=%d client=%dx%d",
             hwnd, className, title, (unsigned)pid, (unsigned)tid, (int)ours, (int)visible, (int)minimized, width, height);
     }
@@ -231,9 +215,8 @@ static DWORD Start(LPVOID g_hModule)
 
     SetupIni();
 
-    WCHAR path[MAX_PATH]{};
-    GetLogPath(path);
-    Core::InitLogger(path);
+    Path path = GetLogPath();
+    Log::Init(path);
 
     UINT attempt = 0;
     while (true)
@@ -249,7 +232,7 @@ static DWORD Start(LPVOID g_hModule)
             S->Hwnd = search.Chosen;
             S->GameMainThread = ::GetWindowThreadProcessId(search.Chosen, nullptr);
 
-            Core::Log(L"[WinFind] selected own window on attempt %u: candidates=%d own=%d foreign=%d",
+            Log::Info(L"[WinFind] selected own window on attempt %u: candidates=%d own=%d foreign=%d",
                 (unsigned)attempt, search.Found, search.Own, search.Foreign);
             //LogGameWindow(L"[WinFind] selected:", S->Hwnd);
             break;
@@ -258,33 +241,35 @@ static DWORD Start(LPVOID g_hModule)
         if ((attempt % 25) == 0)
         {
             if (search.Found > 0)
-                Core::Log(L"[WinFind] own \"UnityWndClass\" window not found yet: candidates=%d own=%d foreign=%d (list above)", search.Found, search.Own, search.Foreign);
+                Log::Info(L"[WinFind] own \"UnityWndClass\" window not found yet: candidates=%d own=%d foreign=%d (list above)", search.Found, search.Own, search.Foreign);
             else
-                Core::Log(L"[WinFind] no \"UnityWndClass\" windows found yet, waiting...");
+                Log::Info(L"[WinFind] no \"UnityWndClass\" windows found yet, waiting...");
         }
 
         ++attempt;
         Sleep(200);
     }
 
-    MH_Initialize();
+    Hook::Init();
     HookWinProcs();
-    HookGraphics();
+    HookGraphicsDx11();
 
-    ::Unity::Initialize();
+    Unity::Init();
+    #include "game_classes_init.h"
+
     HookGameFuncs();
 
     ::WaitForSingleObject(S->ExitEvent, INFINITE);
     while (Core::Inited() || Graphics::Dx11::Inited())
         ::Sleep(200);
 
-    UnhookGraphics();
+    UnhookGraphicsDx11();
     UnhookGameFuncs();
     UnhookWinProcs();
     ::Sleep(1000);
 
     ::CloseHandle(S->ExitEvent);
-    MH_Uninitialize();
+    Hook::Shutdown();
 
     delete S;
 

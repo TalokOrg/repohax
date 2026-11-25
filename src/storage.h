@@ -1,6 +1,7 @@
 #pragma once
 
-#include "game_classes.h"
+#include "game_classes_decl.h"
+#include "haxsdk/unity/modules/unity_core.h"
 #include "overlay/localization.h"
 
 enum class UpgradeType : int { Rest, Jump, Range, Speed, Stamina, Strength, Tumble, Wings, Health, Map, Climb, Battery, N };
@@ -159,7 +160,7 @@ struct Storage
     //PlayerAvatar                        PlayerToTumble;
     //PlayerAvatar                        PlayerToRevive;
     //PlayerAvatar                        PlayerToKill;
-    size_t SelectedEnemySetup;
+    usize SelectedEnemySetup;
 
     // Vision
     bool                                BetterVision;
@@ -175,6 +176,8 @@ struct Storage
     ::Unity::Material                   ItemsChamsMat;
     ::Unity::Material                   PlayerChamsMat;
     ::Unity::Material                   HeadChamsMat;
+
+    HashMap<Unity::Object, Vector<Unity::MeshRenderer>*> CachedMeshes;
 
     // Valuables
     bool                                ValuablesEsp;

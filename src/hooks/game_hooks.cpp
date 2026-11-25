@@ -1,10 +1,10 @@
 #include "../pch.h"
 
-#include "../game_classes.h"
 #include "../storage.h"
 #include "../resources/bundle.h"
-#include "haxsdk/core/core.h"
-#include "haxsdk/ini.h"
+#include "haxsdk/unity/modules/unity_core.h"
+#include "haxsdk/unity/modules/unity_mscorlib.h"
+#include "src/game_classes_decl.h"
 
 #include <algorithm>
 
@@ -41,6 +41,7 @@ static void Hooked_RefreshScrollContent(void* __this);
 static bool Hooked_CosmeticEquip(void* __this, void* a1, bool a2);
 static void Hooked_MenuElementCosmeticButton_Start(void* __this);
 static void Hooked_SwitchLocale(void* __this, void* a1, bool a2);
+static void Hooked_ValuableDirector_Awake(void* __this);
 
 static ::Optional<EnemyEspData>     ParseEnemyEspData(Enemy enemy);
 static ::Optional<ValuableEspData>  ParseValuableEspData(ValuableObject obj);
@@ -92,61 +93,63 @@ static decltype(&Hooked_RefreshScrollContent) Orig_RefreshScrollContent;
 static decltype(&Hooked_CosmeticEquip) Orig_CosmeticEquip;
 static decltype(&Hooked_MenuElementCosmeticButton_Start) Orig_MenuElementCosmeticButton_Start;
 static decltype(&Hooked_SwitchLocale) Orig_SwitchLocale;
+static decltype(&Hooked_ValuableDirector_Awake) Orig_ValuableDirector_Awake;
 
 static bool g_FakeContains;
 static ::Vector<void*> g_Hooks;
 
-static void Hook(void* ptr, void* detour, void*& out)
+static void MakeHook(void* ptr, void* detour, void*& out)
 {
-    MH_STATUS res = MH_CreateHook(ptr, detour, &out);
-    HAX_PANIC(res == MH_OK, L"%d", (int)res);
-    MH_QueueEnableHook(ptr);
-    g_Hooks.PushBack(ptr);
+    HookStatus res = Hook::Create(ptr, detour, &out);
+    HAX_PANIC(res == HookStatus::OK, L"%d", (int)res);
+    Hook::QueueEnable(out);
+    g_Hooks.PushBack(out);
 }
 
 void HookGameFuncs()
 {
-    Hook(::EventSystem::s_Update.Address, Hooked_EventSystem_Update, *(void**)&Orig_EventSystem_Update);
-    Hook(PlayerHealth::s_Hurt.Address, Hooked_PlayerHealth_Hurt, *(void**)&Orig_PlayerHealth_Hurt);
-    Hook(PlayerAvatar::s_PlayerDeath.Address, Hooked_PlayerAvatar_PlayerDeath, *(void**)&Orig_PlayerAvatar_PlayerDeath);
-    Hook(PlayerController::s_FixedUpdate.Address, Hooked_PlayerController_FixedUpdate, *(void**)&Orig_PlayerController_FixedUpdate);
-    Hook(PlayerController::s_Update.Address, Hooked_PlayerController_Update, *(void**)&Orig_PlayerController_Update);
-    Hook(PlayerTumble::s_TumbleRequest.Address, Hooked_PlayerTumble_TumbleRequest, *(void**)&Orig_PlayerTumble_TumbleRequest);
-    Hook(FlashlightController::s_Update.Address, Hooked_FlashlightController_Update, *(void**)&Orig_FlashlightController_Update);
-    Hook(ItemUpgrade::s_Update.Address, Hooked_ItemUpgrade_Update, *(void**)&Orig_ItemUpgrade_Update);
-    Hook(ItemHealthPack::s_Update.Address, Hooked_ItemHealthPack_Update, *(void**)&Orig_ItemHealthPack_Update);
+    MakeHook(::EventSystem::s_Update.Address, Hooked_EventSystem_Update, *(void**)&Orig_EventSystem_Update);
+    MakeHook(PlayerHealth::s_Hurt.Address, Hooked_PlayerHealth_Hurt, *(void**)&Orig_PlayerHealth_Hurt);
+    MakeHook(PlayerAvatar::s_PlayerDeath.Address, Hooked_PlayerAvatar_PlayerDeath, *(void**)&Orig_PlayerAvatar_PlayerDeath);
+    MakeHook(PlayerController::s_FixedUpdate.Address, Hooked_PlayerController_FixedUpdate, *(void**)&Orig_PlayerController_FixedUpdate);
+    MakeHook(PlayerController::s_Update.Address, Hooked_PlayerController_Update, *(void**)&Orig_PlayerController_Update);
+    MakeHook(PlayerTumble::s_TumbleRequest.Address, Hooked_PlayerTumble_TumbleRequest, *(void**)&Orig_PlayerTumble_TumbleRequest);
+    MakeHook(FlashlightController::s_Update.Address, Hooked_FlashlightController_Update, *(void**)&Orig_FlashlightController_Update);
+    MakeHook(ItemUpgrade::s_Update.Address, Hooked_ItemUpgrade_Update, *(void**)&Orig_ItemUpgrade_Update);
+    MakeHook(ItemHealthPack::s_Update.Address, Hooked_ItemHealthPack_Update, *(void**)&Orig_ItemHealthPack_Update);
     //Hook(UpdateLoop::s_UpdateLoop.Address, Hooked_UpdateLoop, *(void**)&Orig_UpdateLoop); // Без класса, имя продублировано
-    Hook(PhysGrabObject::s_PhysicsGrabbingManipulation.Address, Hooked_PhysGrabObject_PhysicsGrabbingManipulation, *(void**)&Orig_PhysGrabObject_PhysicsGrabbingManipulation);
-    Hook(::PostProcessLayer::s_BuildCommandBuffers.Address, Hooked_PostProcessLayer_BuildCommandBuffers, *(void**)&Orig_PostProcessLayer_BuildCommandBuffers);
-    Hook(PlayerAvatarVisuals::s_Update.Address, Hooked_PlayerAvatarVisuals_Update, *(void**)&Orig_PlayerAvatarVisuals_Update);
-    Hook(PhysGrabber::s_PhysGrabLogic.Address, Hooked_PhysGrabber_PhysGrabLogic, *(void**)&Orig_PhysGrabber_PhysGrabLogic);
-    Hook(PhysGrabber::s_RayCheck.Address, Hooked_PhysGrabber_RayCheck, *(void**)&Orig_PhysGrabber_RayCheck);
-    Hook(::Physics::s_Raycast.Address, Hooked_Physics_Raycast, *(void**)&Orig_Physics_Raycast);
-    Hook(PhysGrabObjectImpactDetector::s_Break.Address, Hooked_PhysGrabObjectImpactDetector_Break, *(void**)&Orig_PhysGrabObjectImpactDetector_Break);
-    Hook(PhysGrabObjectImpactDetector::s_DestroyObject.Address, Hooked_PhysGrabObjectImpactDetector_DestroyObject, *(void**)&Orig_PhysGrabObjectImpactDetector_DestroyObject);
-    Hook(ItemBattery::s_Update.Address, Hooked_ItemBattery_Update, *(void**)&Orig_ItemBattery_Update);
-    Hook(::Camera::s_FireOnPreRender.Address, Hooked_Camera_FireOnPreRender, *(void**)&Orig_Camera_FireOnPreRender);
-    Hook(ItemGun::s_Update.Address, Hooked_ItemGun_Update, *(void**)&Orig_ItemGun_Update);
-    Hook(RunManager::s_SetRunLevel.Address, Hooked_RunManager_SetRunLevel, *(void**)&Orig_RunManager_SetRunLevel);
-    Hook(PhysGrabber::s_PhysGrabOverCharge.Address, Hooked_PhysGrabber_PhysGrabOverCharge, *(void**)&Orig_PhysGrabber_PhysGrabOverCharge);
-    Hook(SpectateCamera::s_HeadEnergyLogic.Address, Hooked_SpectateCamera_HeadEnergyLogic, *(void**)&Orig_SpectateCamera_HeadEnergyLogic);
+    MakeHook(PhysGrabObject::s_PhysicsGrabbingManipulation.Address, Hooked_PhysGrabObject_PhysicsGrabbingManipulation, *(void**)&Orig_PhysGrabObject_PhysicsGrabbingManipulation);
+    MakeHook(::PostProcessLayer::s_BuildCommandBuffers.Address, Hooked_PostProcessLayer_BuildCommandBuffers, *(void**)&Orig_PostProcessLayer_BuildCommandBuffers);
+    MakeHook(PlayerAvatarVisuals::s_Update.Address, Hooked_PlayerAvatarVisuals_Update, *(void**)&Orig_PlayerAvatarVisuals_Update);
+    MakeHook(PhysGrabber::s_PhysGrabLogic.Address, Hooked_PhysGrabber_PhysGrabLogic, *(void**)&Orig_PhysGrabber_PhysGrabLogic);
+    MakeHook(PhysGrabber::s_RayCheck.Address, Hooked_PhysGrabber_RayCheck, *(void**)&Orig_PhysGrabber_RayCheck);
+    MakeHook(::Physics::s_Raycast.Address, Hooked_Physics_Raycast, *(void**)&Orig_Physics_Raycast);
+    MakeHook(PhysGrabObjectImpactDetector::s_Break.Address, Hooked_PhysGrabObjectImpactDetector_Break, *(void**)&Orig_PhysGrabObjectImpactDetector_Break);
+    MakeHook(PhysGrabObjectImpactDetector::s_DestroyObject.Address, Hooked_PhysGrabObjectImpactDetector_DestroyObject, *(void**)&Orig_PhysGrabObjectImpactDetector_DestroyObject);
+    MakeHook(ItemBattery::s_Update.Address, Hooked_ItemBattery_Update, *(void**)&Orig_ItemBattery_Update);
+    MakeHook(::Camera::s_FireOnPreRender.Address, Hooked_Camera_FireOnPreRender, *(void**)&Orig_Camera_FireOnPreRender);
+    MakeHook(ItemGun::s_Update.Address, Hooked_ItemGun_Update, *(void**)&Orig_ItemGun_Update);
+    MakeHook(RunManager::s_SetRunLevel.Address, Hooked_RunManager_SetRunLevel, *(void**)&Orig_RunManager_SetRunLevel);
+    MakeHook(PhysGrabber::s_PhysGrabOverCharge.Address, Hooked_PhysGrabber_PhysGrabOverCharge, *(void**)&Orig_PhysGrabber_PhysGrabOverCharge);
+    MakeHook(SpectateCamera::s_HeadEnergyLogic.Address, Hooked_SpectateCamera_HeadEnergyLogic, *(void**)&Orig_SpectateCamera_HeadEnergyLogic);
     //Hook(PostLateUpdateLoop::s_PostLateUpdateLoop.Address, Hooked_PostLateUpdateLoop, *(void**)&Orig_PostLateUpdateLoop); // Без класса
     //Hook(PresentAfterDrawLoop::s_PresentAfterDrawLoop.Address, Hooked_PresentAfterDrawLoop, *(void**)&Orig_PresentAfterDrawLoop); // Без класса
-    Hook(EnemyRigidbody::s_FixedUpdate.Address, Hooked_EnemyRigidbody_FixedUpdate, *(void**)&Orig_EnemyRigidbody_FixedUpdate);
-    Hook(MenuElementCosmeticButton::s_Start.Address, Hooked_MenuElementCosmeticButton_Start, *(void**)&Orig_MenuElementCosmeticButton_Start);
-    Hook(MenuPageCosmetics::s_RefreshScrollContent.Address, Hooked_RefreshScrollContent, *(void**)&Orig_RefreshScrollContent);
-    Hook(MetaManager::s_CosmeticEquip.Address, Hooked_CosmeticEquip, *(void**)&Orig_CosmeticEquip);
-    Hook(LocalizationManager::s_SwitchLocale.Address, Hooked_SwitchLocale, *(void**)&Orig_SwitchLocale);
+    MakeHook(EnemyRigidbody::s_FixedUpdate.Address, Hooked_EnemyRigidbody_FixedUpdate, *(void**)&Orig_EnemyRigidbody_FixedUpdate);
+    MakeHook(MenuElementCosmeticButton::s_Start.Address, Hooked_MenuElementCosmeticButton_Start, *(void**)&Orig_MenuElementCosmeticButton_Start);
+    MakeHook(MenuPageCosmetics::s_RefreshScrollContent.Address, Hooked_RefreshScrollContent, *(void**)&Orig_RefreshScrollContent);
+    MakeHook(MetaManager::s_CosmeticEquip.Address, Hooked_CosmeticEquip, *(void**)&Orig_CosmeticEquip);
+    MakeHook(LocalizationManager::s_SwitchLocale.Address, Hooked_SwitchLocale, *(void**)&Orig_SwitchLocale);
+    MakeHook(ValuableDirector::s_Awake.Address, Hooked_ValuableDirector_Awake, *(void**)&Orig_ValuableDirector_Awake);
 
-    MH_ApplyQueued();
+    Hook::ApplyQueued();
 }
 
 void UnhookGameFuncs()
 {
     for (void* ptr : g_Hooks)
-        MH_QueueDisableHook(ptr);
+        Hook::QueueDisable(ptr);
 
-    MH_ApplyQueued();
+    Hook::ApplyQueued();
 }
 
 static void Hooked_EventSystem_Update(Unity::EventSystem __this)
@@ -182,27 +185,27 @@ static void Hooked_EventSystem_Update(Unity::EventSystem __this)
 
             void* postLateUpdatePtr = GetPlayerLoopPtr(Unity::PlayerLoop::PostLateUpdate::typeof(), Unity::PlayerLoop::PlayerSendFrameStarted::typeof());
             wprintf(L"PostLateUpdate ptr = %p", postLateUpdatePtr);
-            Hook(postLateUpdatePtr, Hooked_PostLateUpdateLoop, *(void**)&Orig_PostLateUpdateLoop);
+            MakeHook(postLateUpdatePtr, Hooked_PostLateUpdateLoop, *(void**)&Orig_PostLateUpdateLoop);
 
             void* updatePtr = GetPlayerLoopPtr(Unity::PlayerLoop::Update::typeof(), Unity::PlayerLoop::ScriptRunBehaviourUpdate::typeof());
             wprintf(L"Update ptr = %p", updatePtr);
-            Hook(updatePtr, Hooked_UpdateLoop, *(void**)&Orig_UpdateLoop);
+            MakeHook(updatePtr, Hooked_UpdateLoop, *(void**)&Orig_UpdateLoop);
 
             void* presentAfterDrawPtr = GetPlayerLoopPtr(Unity::PlayerLoop::PostLateUpdate::typeof(), Unity::PlayerLoop::PresentAfterDraw::typeof());
             wprintf(L"PresentAfterDraw ptr = %p", updatePtr);
-            Hook(presentAfterDrawPtr, Hooked_PresentAfterDrawLoop, *(void**)&Orig_PresentAfterDrawLoop);
+            MakeHook(presentAfterDrawPtr, Hooked_PresentAfterDrawLoop, *(void**)&Orig_PresentAfterDrawLoop);
 
-            void* ptr = System::List<System::Int32>::typeof().GetMethod("Contains", "System.Boolean(System.Int32)", true).GetAddress();
+            void* ptr = System::List<System::Int32>::typeof().GetMethod(ConstHash("Contains"), "System.Boolean(System.Int32)", true).GetAddress();
             wprintf(L"List<int>.Contains ptr = %p", ptr);
-            Hook(ptr, Hooked_List_Contains, *(void**)&Orig_List_Contains);
+            MakeHook(ptr, Hooked_List_Contains, *(void**)&Orig_List_Contains);
 
-            MH_ApplyQueued();
+            Hook::ApplyQueued();
         }
     }
     catch (System::Exception& ex)
     {
         System::String message = ex.Message();
-        Core::LogError(L"%d: %ls", __LINE__, message != null ? message.ToString().GetRawStringData() : L"Exception without message");
+        Log::Error(L"%d: %ls", __LINE__, message != null ? message.ToString().GetRawStringData() : L"Exception without message");
     }
 
     Orig_EventSystem_Update(__this);
@@ -257,7 +260,7 @@ static void Hooked_PlayerController_FixedUpdate(PlayerController __this)
     {
         System::String message = ex != null ? ex.Message() : null;
         System::String str = message != null ? message.ToString() : null;
-        Core::LogError(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
+        Log::Error(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
 
         Orig_PlayerController_FixedUpdate(__this);
     }
@@ -330,7 +333,7 @@ static void Hooked_FlashlightController_Update(FlashlightController __this)
     {
         System::String message = ex != null ? ex.Message() : null;
         System::String str = message != null ? message.ToString() : null;
-        Core::LogError(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
+        Log::Error(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
 
         Orig_FlashlightController_Update(__this);
     }
@@ -381,7 +384,7 @@ static void Hooked_ItemUpgrade_Update(ItemUpgrade __this)
     {
         System::String message = ex != null ? ex.Message() : null;
         System::String str = message != null ? message.ToString() : null;
-        Core::LogError(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
+        Log::Error(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
     }
 
     Orig_ItemUpgrade_Update(__this);
@@ -489,7 +492,7 @@ static void Hooked_PostLateUpdateLoop()
                     if (S->Bundle != null)
                     {
                         S->Bundle.SetHideFlags(Unity::HideFlags::DontUnloadUnusedAsset);
-                        Core::LogDebug(L"Bundle loaded");
+                        Log::Debug(L"Bundle loaded");
                     }
                 }
             }
@@ -505,7 +508,7 @@ static void Hooked_PostLateUpdateLoop()
                         S->ItemsChamsMat.SetHideFlags(Unity::HideFlags::DontUnloadUnusedAsset);
                         S->ItemsChamsMat.SetColor(Unity::Color(1.f, 1.f, 0.9f, 1.f));
                         System::GCHandle::Alloc(S->ItemsChamsMat, true);
-                        Core::LogDebug(L"Items chams mat loaded");
+                        Log::Debug(L"Items chams mat loaded");
                     }
 
                     S->PlayerChamsMat = Unity::Material::New(shader);
@@ -514,7 +517,7 @@ static void Hooked_PostLateUpdateLoop()
                         S->PlayerChamsMat.SetHideFlags(Unity::HideFlags::DontUnloadUnusedAsset);
                         S->PlayerChamsMat.SetColor(Unity::Color::green());
                         System::GCHandle::Alloc(S->PlayerChamsMat, true);
-                        Core::LogDebug(L"Player chams mat loaded");
+                        Log::Debug(L"Player chams mat loaded");
                     }
 
                     S->HeadChamsMat = Unity::Material::New(shader);
@@ -523,7 +526,7 @@ static void Hooked_PostLateUpdateLoop()
                         S->HeadChamsMat.SetHideFlags(Unity::HideFlags::DontUnloadUnusedAsset);
                         S->HeadChamsMat.SetColor(Unity::Color(0x54 / 255.f, 0x54 / 255.f, 0x54 / 255.f, 1.f));
                         System::GCHandle::Alloc(S->HeadChamsMat, true);
-                        Core::LogDebug(L"Head chams mat loaded");
+                        Log::Debug(L"Head chams mat loaded");
                     }
                 }
             }
@@ -694,7 +697,7 @@ static void Hooked_PostLateUpdateLoop()
         {
             System::String message = ex != null ? ex.Message() : null;
             System::String str = message != null ? message.ToString() : null;
-            Core::LogError(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
+            Log::Error(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
         }
     }
 
@@ -723,7 +726,7 @@ static void Hooked_PresentAfterDrawLoop()
         {
             System::String message = ex != null ? ex.Message() : null;
             System::String str = message != null ? message.ToString() : null;
-            Core::LogError(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
+            Log::Error(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
         }
     }
 
@@ -753,7 +756,7 @@ static void Hooked_PhysGrabObject_PhysicsGrabbingManipulation(PhysGrabObject __t
     {
         System::String message = ex != null ? ex.Message() : null;
         System::String str = message != null ? message.ToString() : null;
-        Core::LogError(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
+        Log::Error(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
     }
 
     Orig_PhysGrabObject_PhysicsGrabbingManipulation(__this);
@@ -780,7 +783,7 @@ static void Hooked_PostProcessLayer_BuildCommandBuffers(Unity::PostProcessLayer 
     {
         System::String message = ex != null ? ex.Message() : null;
         System::String str = message != null ? message.ToString() : null;
-        Core::LogError(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
+        Log::Error(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
     }
 
     Orig_PostProcessLayer_BuildCommandBuffers(__this);
@@ -803,7 +806,7 @@ void Hooked_PlayerAvatarVisuals_Update(PlayerAvatarVisuals __this)
     {
         System::String message = ex != null ? ex.Message() : null;
         System::String str = message != null ? message.ToString() : null;
-        Core::LogError(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
+        Log::Error(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
     }
 
     Orig_PlayerAvatarVisuals_Update(__this);
@@ -904,7 +907,7 @@ static void Hooked_ItemBattery_Update(ItemBattery __this)
     {
         System::String message = ex != null ? ex.Message() : null;
         System::String str = message != null ? message.ToString() : null;
-        Core::LogError(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
+        Log::Error(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
     }
 
     Orig_ItemBattery_Update(__this);
@@ -936,20 +939,41 @@ static void Hooked_Camera_FireOnPreRender(Unity::Camera __this)
                     {
                         if (obj != null && obj.GetEnabled())
                         {
-                            Unity::Transform tr = obj.GetTransform();
-                            if (tr.GetChildCount() > 0)
+                            auto*& vec = S->CachedMeshes.FindOrAdd(obj);
+                            if (!vec)
                             {
-                                Unity::Transform child = tr.GetChild(0);
-                                auto renderers = child != null ? child.GetComponentsInChildren<Unity::MeshRenderer>(true) : null;
-                                if (renderers != null)
+                                vec = new Vector<Unity::MeshRenderer>();
+                                auto arr = obj.GetComponentsInChildren<Unity::MeshRenderer>();
+                                if (arr != null)
                                 {
-                                    for (Unity::MeshRenderer renderer : renderers)
+                                    for (auto mesh : arr)
                                     {
-                                        if (renderer != null)
-                                            S->CommandBuffer.DrawRenderer(renderer, S->ItemsChamsMat);
+                                        if (mesh != null)
+                                            vec->PushBack(mesh);
                                     }
                                 }
                             }
+
+                            for (Unity::MeshRenderer renderer : *vec)
+                            {
+                                if (renderer && renderer.GetEnabled())
+                                    S->CommandBuffer.DrawRenderer(renderer, S->ItemsChamsMat);
+                            }
+
+                            // Unity::Transform tr = obj.GetTransform();
+                            // if (tr.GetChildCount() > 0)
+                            // {
+                            //     Unity::Transform child = tr.GetChild(0);
+                            //     auto renderers = child != null ? child.GetComponentsInChildren<Unity::MeshRenderer>(true) : null;
+                            //     if (renderers != null)
+                            //     {
+                            //         for (Unity::MeshRenderer renderer : renderers)
+                            //         {
+                            //             if (renderer != null)
+                            //                 S->CommandBuffer.DrawRenderer(renderer, S->ItemsChamsMat);
+                            //         }
+                            //     }
+                            // }
                         }
                     }
                 }
@@ -973,7 +997,7 @@ static void Hooked_Camera_FireOnPreRender(Unity::Camera __this)
     {
         System::String message = ex != null ? ex.Message() : null;
         System::String str = message != null ? message.ToString() : null;
-        Core::LogError(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
+        Log::Error(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
     }
 
     Orig_Camera_FireOnPreRender(__this);
@@ -1030,7 +1054,7 @@ static void Hooked_ItemGun_Update(ItemGun __this)
     {
         System::String message = ex != null ? ex.Message() : null;
         System::String str = message != null ? message.ToString() : null;
-        Core::LogError(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
+        Log::Error(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
     }
 
     Orig_ItemGun_Update(__this);
@@ -1064,7 +1088,7 @@ static void Hooked_RunManager_SetRunLevel(RunManager __this)
     {
         System::String message = ex != null ? ex.Message() : null;
         System::String str = message != null ? message.ToString() : null;
-        Core::LogError(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
+        Log::Error(L"%d: %ls", __LINE__, str != null ? str.GetRawStringData() : L"Exception without message");
     }
 
     Orig_RunManager_SetRunLevel(__this);
@@ -1139,6 +1163,15 @@ static void Hooked_SwitchLocale(void* __this, void* a1, bool a2)
     Orig_SwitchLocale(__this, a1, a2);
 
     S->ItemsPool.Clear();
+}
+
+static void Hooked_ValuableDirector_Awake(void* __this)
+{
+    Orig_ValuableDirector_Awake(__this);
+
+    for (auto& p : S->CachedMeshes)
+        delete p.Value;
+    S->CachedMeshes.Clear();
 }
 
 static Unity::Rect CalcBoundsInScreenSpace(const Unity::Bounds& bigBounds, Unity::Camera cam)
@@ -1652,7 +1685,7 @@ static void ParseEnemies()
     if (!S->EnemiesPool.Empty() || dir == null)
         return;
 
-    Core::LogDebug(L"Parsing enemies");
+    Log::Debug(L"Parsing enemies");
 
     System::List<EnemySetup> setups[] = {dir.enemiesDifficulty1(), dir.enemiesDifficulty2(), dir.enemiesDifficulty3()};
     for (size_t i = 0; i < 3; ++i)
@@ -1694,7 +1727,7 @@ static void ParseEnemies()
                     entry = setup;
                     if (name != null)
                         System::GCHandle::Alloc(name, true);
-                    Core::LogDebug(L"Enemy parsed %ls", enemyName.begin());
+                    Log::Debug(L"Enemy parsed %ls", enemyName.begin());
                 }
             }
         }
@@ -1737,7 +1770,7 @@ static void ParseItems()
             if (resPath != null)
                 auto req = Unity::Resources::LoadAsync(resPath);
 
-            Core::LogDebug(L"Item parsed %s", name.begin());
+            Log::Debug(L"Item parsed %s", name.begin());
         }
     }
 }
@@ -1748,7 +1781,7 @@ static void ParseLevels()
     if (manager == null)
         return;
 
-    Core::LogDebug(L"Parsing levels");
+    Log::Debug(L"Parsing levels");
 
     System::List<Level> levels = manager.levels();
     if (levels == null)
@@ -1770,7 +1803,7 @@ static void ParseLevels()
         S->LevelBans.PushBack(ban);
 
         System::GCHandle::Alloc(levelName, true);
-        Core::LogDebug(L"Parsed level %s", levelName.begin());
+        Log::Debug(L"Parsed level %s", levelName.begin());
     }
 
     std::sort(S->LevelBans.begin(), S->LevelBans.end(), [](const LevelBan& o1, const LevelBan& o2) { return o1.Name < o2.Name; });

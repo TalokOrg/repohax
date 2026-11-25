@@ -41,6 +41,7 @@ X(LocKey_Enemies_Large, L"ENEMIES", L"ВРАГИ", L"敌人") \
 X(LocKey_Enemies_Small, L"Enemies", L"Враги", L"敌人") \
 X(LocKey_Spawn, L"Spawn", L"Спавн", L"生成") \
 X(LocKey_Blind, L"Blind", L"Не видят игроков", L"敌人致盲") \
+X(LocKey_HealthHost, L"Enemy health is only visible to the host", L"Здоровье отображается только у хоста", L"仅房主可见敌人生命值") \
 X(LocKey_NoGrabTimeLimit, L"No grab time limit", L"Без лимита времени захвата", L"无限抓取时间") \
 X(LocKey_Vision_Large, L"VISION", L"ЗРЕНИЕ", L"视觉") \
 X(LocKey_Vision_Small, L"Vision", L"Зрение", L"视觉") \

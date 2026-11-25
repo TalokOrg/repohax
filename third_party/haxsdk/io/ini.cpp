@@ -1,7 +1,6 @@
 #include "ini.h"
-#include "templates/string.h"
 
-#include <Windows.h>
+//#include <windows.h>
 #include <wchar.h>
 
 namespace Ini
@@ -23,27 +22,20 @@ namespace Ini
     };
 
     static Vector<Section*> s_Sections;
-    static usize            s_OsFile;
+    static HFile            g_File;
 
-    void Init(const c16* path)
+    void Init(const Path& path)
     {
-        if (s_OsFile)
+        if (g_File)
             return;
 
-        HANDLE hFile = ::CreateFileW(path, GENERIC_WRITE | GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (hFile == INVALID_HANDLE_VALUE)
-            return;
-
-        s_OsFile = (usize)hFile;
+        FileSystem::CreateDir(path.Parent());
+        g_File = FileSystem::Open(path, FileMode::ReadWrite);
     }
 
     void Shutdown()
     {
-        if (s_OsFile)
-        {
-            ::CloseHandle((HANDLE)s_OsFile);
-            s_OsFile = 0;
-        }
+        FileSystem::Close(g_File);
 
         for (Section* section : s_Sections)
             delete section;
@@ -53,13 +45,12 @@ namespace Ini
 
     void Save()
     {
-        if (!s_OsFile)
+        if (!g_File)
             return;
 
-        ::SetFilePointer((HANDLE)s_OsFile, 0, nullptr, FILE_BEGIN);
+        FileSystem::Seek(g_File, 0);
 
         WStringBuilder sb{};
-        DWORD written = 0;
 
         for (const Section* section : s_Sections)
         {
@@ -67,41 +58,38 @@ namespace Ini
                 continue;
 
             sb.Clear();
-            sb.AppendF(L"[%s]\r\n", section->Name);
-            ::WriteFile((HANDLE)s_OsFile, sb.CStr(), (DWORD)sb.SizeInBytes(), &written, nullptr);
+            sb.AppendF(L"[%ls]\r\n", section->Name);
+            FileSystem::Write(g_File, sb.CStr(), sb.SizeInBytes());
 
             for (const Entry& entry : section->Entries)
             {
                 sb.Clear();
-                sb.AppendF(L"%s=", entry.Name.CStr());
+                sb.AppendF(L"%ls=", entry.Name.CStr());
                 entry.WriteFn(entry.Data, sb);
                 sb.Append(L"\r\n");
-                ::WriteFile((HANDLE)s_OsFile, sb.CStr(), (DWORD)sb.SizeInBytes(), &written, nullptr);
+                FileSystem::Write(g_File, sb.CStr(), sb.SizeInBytes());
             }
         }
 
-        ::SetEndOfFile((HANDLE)s_OsFile);
+        FileSystem::Truncate(g_File);
     }
 
     void Load()
     {
-        if (!s_OsFile)
+        if (!g_File)
             return;
 
-        HANDLE hFile = (HANDLE)s_OsFile;
-        ::SetFilePointer(hFile, 0, nullptr, FILE_BEGIN);
+        FileSystem::Seek(g_File, 0);
 
-        DWORD size = ::GetFileSize(hFile, nullptr);
-        if (size == 0 || size == INVALID_FILE_SIZE)
+        u64 size = FileSystem::Size(g_File);
+        if (size == 0)
             return;
 
         Vector<c16> buffer;
-        buffer.Resize((usize)size / sizeof(c16) + 1);
+        buffer.Resize(static_cast<usize>(size) / sizeof(c16) + 1);
 
-        DWORD read = 0;
-        ::ReadFile(hFile, buffer.Data(), size, &read, nullptr);
-
-        usize charCount = (usize)read / sizeof(c16);
+        usize read = FileSystem::Read(g_File, buffer.Data(), static_cast<usize>(size));
+        usize charCount = read / sizeof(c16);
         buffer[charCount] = L'\0';
 
         const c16* fileEnd = &buffer[charCount];
@@ -117,7 +105,7 @@ namespace Ini
 
             if (*line == L'[' && *(lineEnd - 1) == L']')
             {
-                usize hash = Hash(line + 1, (usize)(lineEnd - line - 2));
+                usize hash = Hash(line + 1, static_cast<usize>(lineEnd - line - 2));
                 for (Section* section : s_Sections)
                 {
                     if (section->Hash == hash)
@@ -132,7 +120,7 @@ namespace Ini
             if (sep && activeSection != nullptr)
             {
                 *sep = L'\0';
-                usize hash = Hash(line, (usize)(sep - line));
+                usize hash = Hash(line, static_cast<usize>(sep - line));
                 for (Entry& entry : activeSection->Entries)
                 {
                     if (entry.Hash == hash && entry.ReadFn)

@@ -8,10 +8,9 @@
 
 #include <Windows.h>
 #include <d3d11.h>
-#include <d3dcompiler.h>
-#pragma comment(lib, "d3dcompiler")
 
-#include "shader.h"
+#include "shaders/pixel.h"
+#include "shaders/vertex.h"
 
 struct TextureData
 {
@@ -53,15 +52,11 @@ static DXGI_FORMAT ToDxgiFormat(Texture::Format format)
     return DXGI_FORMAT_UNKNOWN;
 }
 
-static void CompileVertexShader()
+static void CreateVertexShader()
 {
     HRESULT res;
-    ID3DBlob* vertexShaderBlob;
 
-    res = D3DCompile(g_VertexShaderText, strlen(g_VertexShaderText), nullptr, nullptr, nullptr, "main", "vs_4_0", 0, 0, &vertexShaderBlob, nullptr);
-    HAX_PANIC(res == S_OK, L"Unable to compile vertex shader: %08X", res);
-
-    res = g_Dx11.Device->CreateVertexShader(vertexShaderBlob->GetBufferPointer(), vertexShaderBlob->GetBufferSize(), nullptr, &g_Dx11.VertexShader);
+    res = g_Dx11.Device->CreateVertexShader(g_VertexShaderBytecode, sizeof(g_VertexShaderBytecode), nullptr, &g_Dx11.VertexShader);
     HAX_PANIC(res == S_OK, L"Unable to create vertex shader: %08X", res);
 
     D3D11_INPUT_ELEMENT_DESC layout[] =
@@ -77,24 +72,16 @@ static void CompileVertexShader()
         {"SINCOS",  0, DXGI_FORMAT_R32G32_FLOAT,       0, (u32)offsetof(GfxItem, Sin),       D3D11_INPUT_PER_INSTANCE_DATA, 1},
     };
 
-    res = g_Dx11.Device->CreateInputLayout(layout, _countof(layout), vertexShaderBlob->GetBufferPointer(), vertexShaderBlob->GetBufferSize(), &g_Dx11.InputLayout);
+    res = g_Dx11.Device->CreateInputLayout(layout, _countof(layout), g_VertexShaderBytecode, sizeof(g_VertexShaderBytecode), &g_Dx11.InputLayout);
     HAX_PANIC(res == S_OK, L"Unable to create input layout: %08X", res);
-
-    vertexShaderBlob->Release();
 }
 
-static void CompilePixelShader()
+static void CreatePixelShader()
 {
     HRESULT res;
-    ID3DBlob* pixelShaderBlob;
 
-    res = D3DCompile(g_PixelShaderText, strlen(g_PixelShaderText), nullptr, nullptr, nullptr, "main", "ps_4_0", 0, 0, &pixelShaderBlob, nullptr);
-    HAX_PANIC(res == S_OK, L"Unable to compile pixel shader: %08X", res);
-
-    res = g_Dx11.Device->CreatePixelShader(pixelShaderBlob->GetBufferPointer(), pixelShaderBlob->GetBufferSize(), nullptr, &g_Dx11.PixelShader);
+    res = g_Dx11.Device->CreatePixelShader(g_PixelShaderBytecode, sizeof(g_PixelShaderBytecode), nullptr, &g_Dx11.PixelShader);
     HAX_PANIC(res == S_OK, L"Unable to create pixel shader: %08X", res);
-
-    pixelShaderBlob->Release();
 }
 
 struct VERTEX_CONSTANT_BUFFER_DX11
@@ -243,7 +230,7 @@ static void SetupRenderState(const Vector2& viewportSize)
     g_Dx11.DeviceContext->OMSetDepthStencilState(g_Dx11.DepthStencilState, 0);
     g_Dx11.DeviceContext->RSSetState(g_Dx11.RasterizerState);
 
-    g_Dx11.DeviceContext->PSSetShaderResources(2, 1, &g_Dx11.Textures[1].View);
+    g_Dx11.DeviceContext->PSSetShaderResources(1, 1, &g_Dx11.Textures[1].View);
 }
 
 static void CopyRenderItems(Vector<GfxItem>& items)
@@ -480,7 +467,7 @@ static void RenderFrame()
         UINT                        SampleMask;
         UINT                        StencilRef;
         ID3D11DepthStencilState*    DepthStencilState;
-        ID3D11ShaderResourceView*   PSShaderResources[3];
+        ID3D11ShaderResourceView*   PSShaderResources[2];
         ID3D11SamplerState*         PSSamplers[2];
         ID3D11PixelShader*          PS;
         ID3D11VertexShader*         VS;
@@ -503,7 +490,7 @@ static void RenderFrame()
     g_Dx11.DeviceContext->RSGetState(&old.RS);
     g_Dx11.DeviceContext->OMGetBlendState(&old.BlendState, old.BlendFactor, &old.SampleMask);
     g_Dx11.DeviceContext->OMGetDepthStencilState(&old.DepthStencilState, &old.StencilRef);
-    g_Dx11.DeviceContext->PSGetShaderResources(0, 3, old.PSShaderResources);
+    g_Dx11.DeviceContext->PSGetShaderResources(0, 2, old.PSShaderResources);
     g_Dx11.DeviceContext->PSGetSamplers(0, 2, old.PSSamplers);
 
     UINT numInstances = 0;
@@ -528,11 +515,10 @@ static void RenderFrame()
     g_Dx11.DeviceContext->RSSetState(old.RS); if (old.RS) old.RS->Release();
     g_Dx11.DeviceContext->OMSetBlendState(old.BlendState, old.BlendFactor, old.SampleMask);  if (old.BlendState) old.BlendState->Release();
     g_Dx11.DeviceContext->OMSetDepthStencilState(old.DepthStencilState, old.StencilRef);     if (old.DepthStencilState) old.DepthStencilState->Release();
-    g_Dx11.DeviceContext->PSSetShaderResources(0, 3, old.PSShaderResources);
+    g_Dx11.DeviceContext->PSSetShaderResources(0, 2, old.PSShaderResources);
                                                                                         if (old.PSShaderResources[0]) old.PSShaderResources[0]->Release();
                                                                                         if (old.PSShaderResources[1]) old.PSShaderResources[1]->Release();
-                                                                                        if (old.PSShaderResources[2]) old.PSShaderResources[2]->Release();
-    g_Dx11.DeviceContext->PSSetSamplers(0, 2, old.PSSamplers);                               if (old.PSSamplers[0]) old.PSSamplers[0]->Release();
+    g_Dx11.DeviceContext->PSSetSamplers(0, 2, old.PSSamplers);                          if (old.PSSamplers[0]) old.PSSamplers[0]->Release();
                                                                                         if (old.PSSamplers[1]) old.PSSamplers[1]->Release();
     g_Dx11.DeviceContext->PSSetShader(old.PS, nullptr, 0);                                   if (old.PS) old.PS->Release();
     g_Dx11.DeviceContext->VSSetShader(old.VS, nullptr, 0);                                   if (old.VS) old.VS->Release();
@@ -580,9 +566,9 @@ void Graphics::Dx11::Init(ID3D11Device* device)
     g_Dx11.Device = device;
     g_Dx11.Device->GetImmediateContext(&g_Dx11.DeviceContext);
 
-    CompileVertexShader();
+    CreateVertexShader();
     CreateConstantBuffers();
-    CompilePixelShader();
+    CreatePixelShader();
     CreateRenderStates();
 
     g_Dx11.Textures.PushBack({});

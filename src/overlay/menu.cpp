@@ -6,7 +6,6 @@
 #include "widgets.h"
 #include "localization.h"
 #include "../storage.h"
-#include "../game_classes.h"
 
 extern void RenderEsp();
 
@@ -467,6 +466,7 @@ static void WindowEnemies()
         Gui::EndContainer();
     });
 
+    Nui::SetNextItemHint(Loc[LocKey_HealthHost]);
     Nui::Toggle(ConstHash(L"en_esp"), Loc[LocKey_Wallhack], S->EnemiesEsp);
 
     S->NoGrabMaxTime &= !S->IsClient;

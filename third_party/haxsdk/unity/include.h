@@ -1,0 +1,7 @@
+#include "unity.h"
+#include "modules/unity_ai.h"
+#include "modules/unity_core.h"
+#include "modules/unity_mscorlib.h"
+#include "modules/unity_photon.h"
+#include "modules/unity_physics.h"
+#include "modules/unity_physics2d.h"

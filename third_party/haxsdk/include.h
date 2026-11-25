@@ -3,8 +3,10 @@
 // Корень src
 #include "assert.h"
 #include "hash.h"
-#include "ini.h"
-#include "log.h"
+#include "io/ini.h"
+#include "io/log.h"
+#include "io/console.h"
+#include "io/filesystem.h"
 #include "math.h"
 #include "types.h"
 

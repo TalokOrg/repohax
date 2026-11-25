@@ -47,8 +47,7 @@ struct HashMap
     using ConstIterator = HashMapIterator<const HashMap, const Entry>;
 
                         HashMap() = default;
-                        HashMap(size_t cap) { Reserve(cap); }
-                        ~HashMap() { ClearFree(); }
+    explicit            HashMap(usize cap) { Reserve(cap); }
 
     Iterator            begin()                                         { return Iterator(m_Entries.begin(), m_Entries.end()); }
     Iterator            end()                                           { return Iterator(m_Entries.end(), m_Entries.end()); }
@@ -66,27 +65,37 @@ struct HashMap
     void                Insert(const K& key, const V& value)            { FindOrAdd(key) = value; }
     bool                Erase(const K& key);
 
-    void                Reserve(size_t cap)                             { if (cap > m_Entries.Size()) Grow(cap); }
+    void                Reserve(usize cap)
+    {
+        if (cap == 0)
+            return;
+
+        const usize slots = cap * 10 / 7 + 1;
+        if (slots > m_Entries.Size())
+            Grow(slots);
+    }
 
     void                Clear()                                         { for (auto& e : m_Entries) e.State = SlotState::Empty; m_Count = 0; m_Used = 0; }
     void                ClearFree()                                     { m_Entries.ClearFree(); m_Count = 0; m_Used = 0; }
-    size_t              Size()      const                               { return m_Count; }
+    usize               Size()      const                               { return m_Count; }
 
 private:
     const Entry*        GetEntry(const K& key) const;
     Entry*              GetEntry(const K& key)                          { return const_cast<Entry*>(static_cast<const HashMap*>(this)->GetEntry(key)); }
 
-    void                Grow(size_t newCap = 0);
+    static usize        NextPowerOfTwo(usize n)                         { return n <= 16 ? 16 : std::bit_ceil(n); }
+
+    void                Grow(usize newCap = 0);
 
     Vector<Entry>       m_Entries;
-    size_t              m_Count = 0;
-    size_t              m_Used = 0;
+    usize               m_Count = 0;
+    usize               m_Used = 0;
 };
 
 template <typename Container, typename EntryType>
 void HashMapIterator<Container, EntryType>::SkipInvalid() 
 { 
-    while (m_Ptr < m_End && (u8)m_Ptr->State != 1)
+    while (m_Ptr < m_End && m_Ptr->State != Container::SlotState::Occupied)
         m_Ptr++;
 }
 
@@ -105,11 +114,11 @@ V& HashMap<K,V>::FindOrAdd(const K& key)
         Grow();
     }
 
-    const size_t cap = m_Entries.Size();
-    const size_t mask = cap - 1;
-    const size_t hash = Hash(key);
-    size_t idx = hash & mask;
-    size_t firstDeleted = size_t(-1);
+    const usize cap = m_Entries.Size();
+    const usize mask = cap - 1;
+    const usize hash = Hash(key);
+    usize idx = hash & mask;
+    usize firstDeleted = usize(-1);
 
     while (m_Entries[idx].State != SlotState::Empty)
     {
@@ -120,7 +129,7 @@ V& HashMap<K,V>::FindOrAdd(const K& key)
                 return m_Entries[idx].Value; 
             }
         }
-        else if (firstDeleted == size_t(-1))
+        else if (firstDeleted == usize(-1))
         {
             firstDeleted = idx;
         }
@@ -128,10 +137,10 @@ V& HashMap<K,V>::FindOrAdd(const K& key)
         idx = (idx + 1) & mask;
     }
 
-    const size_t targetIdx = (firstDeleted != size_t(-1)) ? firstDeleted : idx;
+    const usize targetIdx = (firstDeleted != usize(-1)) ? firstDeleted : idx;
     auto& entry = m_Entries[targetIdx];
 
-    if (firstDeleted == size_t(-1))
+    if (firstDeleted == usize(-1))
         m_Used++;
 
     entry.Key = key;
@@ -157,14 +166,12 @@ bool HashMap<K, V>::Erase(const K& key)
 template <TriCo K, TriCo V>
 const typename HashMap<K,V>::Entry* HashMap<K,V>::GetEntry(const K& key) const
 {
-    const size_t cap = m_Entries.Size();
+    const usize cap = m_Entries.Size();
     if (cap == 0) return nullptr;
 
-    const size_t mask = cap - 1;
-    size_t idx = Hash(key) & mask;
+    const usize mask = cap - 1;
+    usize idx = Hash(key) & mask;
 
-    // В линейном пробировании Empty — это сигнал остановки.
-    // Если таблица не забита на 100%, мы всегда упремся в Empty либо найдем ключ.
     while (m_Entries[idx].State != SlotState::Empty)
     {
         if (m_Entries[idx].State == SlotState::Occupied && m_Entries[idx].Key == key)
@@ -177,37 +184,33 @@ const typename HashMap<K,V>::Entry* HashMap<K,V>::GetEntry(const K& key) const
     return nullptr;
 }
 
-inline size_t NextPowerOfTwo(size_t n) 
-{
-    if (n <= 16) return 16;
-    return std::bit_ceil(n);
-}
-
 template <TriCo K, TriCo V>
-void HashMap<K, V>::Grow(size_t newCap) 
+void HashMap<K, V>::Grow(usize newCap) 
 {
-    size_t oldCap = m_Entries.Size();
+    usize oldCap = m_Entries.Size();
 
     if (newCap == 0)
         newCap = (m_Count * 10 >= oldCap * 5) ? oldCap * 2 : oldCap;
 
     newCap = NextPowerOfTwo(newCap);
-    size_t mask = newCap - 1;
+    usize mask = newCap - 1;
 
     Vector<Entry> oldEntries = std::move(m_Entries); 
     m_Entries.Resize(newCap);
     m_Count = 0;
     m_Used = 0;
 
-    for (size_t i = 0; i < newCap; ++i)
+    // Entry is trivially-copyable, so Vector<Entry>::Resize leaves the freshly
+    // allocated slots uninitialized. Mark every slot Empty before rehashing.
+    for (usize i = 0; i < newCap; ++i)
         m_Entries[i].State = SlotState::Empty;
 
-    for (size_t i = 0; i < oldCap; ++i) 
+    for (usize i = 0; i < oldCap; ++i) 
     {
         if (oldEntries[i].State == SlotState::Occupied) 
         {
-            size_t hash = Hash(oldEntries[i].Key);
-            size_t idx = hash & mask;
+            usize hash = Hash(oldEntries[i].Key);
+            usize idx = hash & mask;
 
             while (m_Entries[idx].State != SlotState::Empty) 
                 idx = (idx + 1) & mask;

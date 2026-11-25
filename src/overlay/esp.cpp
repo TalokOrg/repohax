@@ -372,15 +372,22 @@ void RenderEsp()
 static void DrawEnemyEsp(EnemyEspData& data)
 {
     float fontH = EspFontSize();
+    bool host = SemiFunc::IsMasterClientOrSingleplayer();
 
     Box(data.Box, 0xFF0000FF);
     Text(g_FontBold, data.Name, ::Vector2(data.Box.GetCenter().X, data.Box.Min.Y - 2.f), 0xFFFFFFFF, fontH, VerticalAlignment_Top, HorizontalAlignment_Center);
-    VertHealthBar(data.Box.Min.X - 10.f, data.Box.Min.Y, 3.f, data.Box.GetSize().Y, data.CurHp, data.MaxHp);
+    if (host)
+        VertHealthBar(data.Box.Min.X - 10.f, data.Box.Min.Y, 3.f, data.Box.GetSize().Y, data.CurHp, data.MaxHp);
 
     Color lerped = ::Lerp(0xFF0000FF, Color(0x00FF00FF), (float)data.CurHp / data.MaxHp);
-    ::WStringBuilder<16> sb;
-    sb.AppendF(L"%d", data.CurHp);
-    Text(g_FontBold, sb.View(), ::Vector2(data.Box.Min.X - 15.f, data.Box.Min.Y), lerped, fontH, VerticalAlignment_Bottom, HorizontalAlignment_Left);
+    if (host)
+    {
+        ::WStringBuilder<16> sb;
+        sb.AppendF(L"%d", data.CurHp);
+        Text(g_FontBold, sb.View(), ::Vector2(data.Box.Min.X - 15.f, data.Box.Min.Y), lerped, fontH, VerticalAlignment_Bottom, HorizontalAlignment_Left);
+    }
+    else
+        Text(g_FontBold, L"?", ::Vector2(data.Box.Min.X - 15.f, data.Box.Min.Y), lerped, fontH, VerticalAlignment_Bottom, HorizontalAlignment_Left);
 }
 
 static void DrawValuableEsp(ValuableEspData& data)

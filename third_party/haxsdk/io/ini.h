@@ -1,7 +1,8 @@
 #pragma once
 
-#include "templates/string.h"
-#include "types.h"
+#include "../templates/string.h"
+#include "../types.h"
+#include "filesystem.h"
 #include "math.h"
 
 namespace Ini
@@ -20,7 +21,7 @@ namespace Ini
     inline void FileRead_Bool(void* data, const c16* str)       { i32 v; swscanf_s(str, L"%d", &v); *(bool*)data = v; }
     inline void FileRead_Vector2(void* data, const c16* str)    { Vector2* vec = (Vector2*)data; swscanf_s(str, L"%f,%f", &vec->X, &vec->Y); }
 
-    void Init(const c16* path);
+    void Init(const Path& path);
     void Shutdown();
     void Save();
     void Load();

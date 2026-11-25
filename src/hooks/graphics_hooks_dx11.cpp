@@ -1,4 +1,5 @@
 #include "../pch.h"
+#include "haxsdk/hooks/hook.h"
 
 #include <src/storage.h>
 
@@ -8,13 +9,22 @@ static HRESULT Hooked_ResizeBuffers(IDXGISwapChain* swapChain, UINT a1, UINT a2,
 
 static decltype(&Hooked_Present11) g_PresentOrig11;
 static decltype(&Hooked_ResizeBuffers) g_ResizeBuffersOrig;
-static void** g_SwapChainVTable11;
+//static void** g_SwapChainVTable11;
 
 static ID3D11RenderTargetView* g_RenderTarget;
 static ID3D11Device* g_Device;
 static ID3D11DeviceContext* g_DeviceContext;
 
-void HookGraphics()
+static ::Vector<void*> g_Hooks;
+static void MakeHook(void* ptr, void* detour, void*& out)
+{
+    HookStatus res = Hook::Create(ptr, detour, &out);
+    HAX_PANIC(res == HookStatus::OK, L"%d", (int)res);
+    Hook::QueueEnable(out);
+    g_Hooks.PushBack(out);
+}
+
+void HookGraphicsDx11()
 {
     WNDCLASSEX dummyWindow =
     {
@@ -59,23 +69,10 @@ void HookGraphics()
         );
         HAX_PANIC(result == S_OK, L"%d %d", __LINE__, result);
 
-        g_SwapChainVTable11 = *(void***)(swapChain);
-        {
-            DWORD oldProtect;
-            BOOL ok = ::VirtualProtect(&g_SwapChainVTable11[8], sizeof(void*), PAGE_EXECUTE_READWRITE, &oldProtect);
-            HAX_PANIC(ok == TRUE, L"%d", __LINE__);
-            g_PresentOrig11 = (decltype(g_PresentOrig11))g_SwapChainVTable11[8];
-            g_SwapChainVTable11[8] = Hooked_Present11;
-            VirtualProtect(&g_SwapChainVTable11[8], sizeof(void*), oldProtect, &oldProtect);
-        }
-        {
-            DWORD oldProtect;
-            BOOL ok = VirtualProtect(&g_SwapChainVTable11[13], sizeof(void*), PAGE_EXECUTE_READWRITE, &oldProtect);
-            HAX_PANIC(ok == TRUE, L"%d", __LINE__);
-            g_ResizeBuffersOrig = (decltype(g_ResizeBuffersOrig))g_SwapChainVTable11[13];
-            g_SwapChainVTable11[13] = Hooked_ResizeBuffers;
-            VirtualProtect(&g_SwapChainVTable11[13], sizeof(void*), oldProtect, &oldProtect);
-        }
+        void** table = *(void***)(swapChain);
+        MakeHook(table[8], (void*)Hooked_Present11, (void*&)g_PresentOrig11);
+        MakeHook(table[13], (void*)Hooked_ResizeBuffers, (void*&)g_ResizeBuffersOrig);
+        Hook::ApplyQueued();
 
         swapChain->Release();
         context->Release();
@@ -86,41 +83,20 @@ void HookGraphics()
     ::UnregisterClass(dummyWindow.lpszClassName, dummyWindow.hInstance);
 }
 
-void UnhookGraphics()
+void UnhookGraphicsDx11()
 {
-    {
-        DWORD oldProtect;
-        BOOL ok = ::VirtualProtect(&g_SwapChainVTable11[8], sizeof(void*), PAGE_EXECUTE_READWRITE, &oldProtect);
-        HAX_PANIC(ok == TRUE, L"%d", __LINE__);
-        g_SwapChainVTable11[8] = g_PresentOrig11;
-        VirtualProtect(&g_SwapChainVTable11[8], sizeof(void*), oldProtect, &oldProtect);
-    }
-    {
-        DWORD oldProtect;
-        BOOL ok = VirtualProtect(&g_SwapChainVTable11[13], sizeof(void*), PAGE_EXECUTE_READWRITE, &oldProtect);
-        HAX_PANIC(ok == TRUE, L"%d", __LINE__);
-        g_SwapChainVTable11[13] = g_ResizeBuffersOrig;
-        VirtualProtect(&g_SwapChainVTable11[13], sizeof(void*), oldProtect, &oldProtect);
-    }
-}
+    for (void* ptr : g_Hooks)
+        Hook::QueueDisable(ptr);
 
-WNDPROC g_OldWndProc = nullptr;
-LRESULT CALLBACK MyWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
-    if (uMsg == WM_INPUT)
-    {
-        DefWindowProcW(hWnd, uMsg, wParam, lParam); 
-        return 0;
-    }
-
-    if (uMsg >= WM_LBUTTONDOWN && uMsg <= WM_MOUSEWHEEL) {
-        return 0;
-    }
-
-    return CallWindowProc(g_OldWndProc, hWnd, uMsg, wParam, lParam);
+    Hook::ApplyQueued();
 }
 
 static HRESULT WINAPI Hooked_Present11(IDXGISwapChain* swapChain, UINT a1, UINT a2)
 {
+    static bool s_NotDx11 = FAILED(swapChain->GetDevice(IID_PPV_ARGS(&g_Device))) || g_Device == nullptr;
+    if (s_NotDx11)
+        return g_PresentOrig11(swapChain, a1, a2);
+
     if (S->Shutdown)
     {
         if (Graphics::Dx11::Inited())
@@ -131,7 +107,6 @@ static HRESULT WINAPI Hooked_Present11(IDXGISwapChain* swapChain, UINT a1, UINT 
 
     if (!Graphics::Dx11::Inited())
     {
-        swapChain->GetDevice(IID_PPV_ARGS(&g_Device));
         g_Device->GetImmediateContext(&g_DeviceContext);
 
         Graphics::Dx11::Init(g_Device);
@@ -148,9 +123,11 @@ static HRESULT WINAPI Hooked_Present11(IDXGISwapChain* swapChain, UINT a1, UINT 
     g_DeviceContext->OMSetRenderTargets(1, &g_RenderTarget, nullptr);
 
     Graphics::Dx11::Render();
-    //RenderMenu();
 
     g_DeviceContext->OMSetRenderTargets(1, &gameRTV, backupDSV);
+
+    if (gameRTV) gameRTV->Release();
+    if (backupDSV) backupDSV->Release();
 
     return g_PresentOrig11(swapChain, a1, a2);
 }

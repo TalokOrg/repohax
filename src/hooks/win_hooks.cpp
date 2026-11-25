@@ -32,19 +32,19 @@ static ::Vector<void*>   g_Hooks;
 static void             OpenMenu();
 static void             CloseMenu();
 
-static void Hook(void* ptr, void* detour, void*& out, const char* name)
+static void MakeHook(void* ptr, void* detour, void*& out)
 {
-    MH_STATUS res = MH_CreateHook(ptr, detour, &out);
-    HAX_PANIC(res == MH_OK, L"Failed to hook %hs. Error %d", name, (int)res);
-    MH_QueueEnableHook(ptr);
-    g_Hooks.PushBack(ptr);
+    HookStatus res = Hook::Create(ptr, detour, &out);
+    HAX_PANIC(res == HookStatus::OK, L"%d", (int)res);
+    Hook::QueueEnable(out);
+    g_Hooks.PushBack(out);
 }
 
 static void HookModuleProc(HMODULE module, const char* procName, void* procHook, void*& out)
 {
     void* procPtr = ::GetProcAddress(module, procName);
     HAX_PANIC(procPtr != nullptr, L"Proc %s not found", procName);
-    Hook(procPtr, procHook, out, procName);
+    MakeHook(procPtr, procHook, out);
 }
 
 void HookWinProcs()
@@ -59,20 +59,20 @@ void HookWinProcs()
     HookModuleProc(user32, "SetCursorPos",      Hooked_SetCursorPos,     *(void**)&g_SetCursorPosHook);
 
     void* wndProc = (void*)GetWindowLongPtrW(S->Hwnd, GWLP_WNDPROC);
-    Hook(wndProc, Hooked_Wndproc, *(void**)&g_WndProcHook, "Wndproc");
+    MakeHook(wndProc, Hooked_Wndproc, *(void**)&g_WndProcHook);
 
     HMODULE kernel32 = GetModuleHandleA("kernel32.dll");
     HookModuleProc(kernel32, "TerminateProcess", Hooked_TerminateProcess, *(void**)&g_TerminateProcessHook);
 
-    MH_ApplyQueued();
+    Hook::ApplyQueued();
 }
 
 void UnhookWinProcs()
 {
     for (void* ptr : g_Hooks)
-        MH_QueueDisableHook(ptr);
+        Hook::QueueDisable(ptr);
 
-    MH_ApplyQueued();
+    Hook::ApplyQueued();
 }
 
 static HCURSOR WINAPI Hooked_SetCursor(HCURSOR icon)
@@ -293,9 +293,9 @@ static LRESULT Hooked_Wndproc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam
 
 static BOOL Hooked_TerminateProcess(HANDLE handle, UINT exitCode)
 {
-    Core::Log(L"Saving ini...");
+    Log::Info(L"Saving ini...");
     Ini::Save();
-    Core::FlushLog();
+    Log::Flush();
 
     return g_TerminateProcessHook(handle, exitCode);
 }

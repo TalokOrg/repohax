@@ -17,8 +17,4 @@ namespace Graphics::Dx11
     bool Inited();
     void Render();
     void Shutdown();
-    // void GfxInitDx11(ID3D11Device* device);
-    // bool GfxInitedDx11();
-    // void GfxShutdownDx11();
-    //void* TextureToView(void* tex);
 }

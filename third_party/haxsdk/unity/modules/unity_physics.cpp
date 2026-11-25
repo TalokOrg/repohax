@@ -4,7 +4,7 @@ namespace Unity
 {
     System::Type Rigidbody::typeof()
     {
-        static System::Type s_Type = System::Type::GetType("UnityEngine.PhysicsModule", "UnityEngine", "Rigidbody", true);
+        static System::Type s_Type = System::Type::GetType("UnityEngine.PhysicsModule", ConstHash("UnityEngine"), ConstHash("Rigidbody"), true);
         return s_Type;
     }
 
@@ -12,7 +12,7 @@ namespace Unity
     {
         THROW_IF_NULL();
 
-        static auto s_Method = typeof().GetMethod("AddForce_Injected", nullptr, true).Wrap();
+        static auto s_Method = typeof().GetMethod(ConstHash("AddForce_Injected"), nullptr, true).Wrap();
         s_Method.InternalCall<void>(GetICallPtr(), &force, mode);
     }
 
@@ -20,7 +20,7 @@ namespace Unity
     {
         THROW_IF_NULL();
 
-        static auto s_Method = typeof().GetMethod("get_velocity", nullptr, true).Wrap();
+        static auto s_Method = typeof().GetMethod(ConstHash("get_velocity"), nullptr, true).Wrap();
         return s_Method.Call<Vector3>(*this);
     }
 
@@ -28,7 +28,7 @@ namespace Unity
     {
         THROW_IF_NULL();
 
-        static auto s_Method = Rigidbody::typeof().GetMethod("set_velocity", nullptr, true).Wrap();
+        static auto s_Method = Rigidbody::typeof().GetMethod(ConstHash("set_velocity"), nullptr, true).Wrap();
         if constexpr (HAX_UNITY_IS_MONO)
             s_Method.Call<void>(*this, System::Box(value));
         else
@@ -37,13 +37,13 @@ namespace Unity
 
     System::Type RaycastHit::typeof()
     {
-        static System::Type s_Type = System::Type::GetType("UnityEngine.PhysicsModule", "UnityEngine", "RaycastHit", true);
+        static System::Type s_Type = System::Type::GetType("UnityEngine.PhysicsModule", ConstHash("UnityEngine"), ConstHash("RaycastHit"), true);
         return s_Type;
     }
 
     Transform RaycastHit::GetTransform()
     {
-        static auto s_Method = typeof().GetMethod("get_transform", nullptr, true).Wrap();
+        static auto s_Method = typeof().GetMethod(ConstHash("get_transform"), nullptr, true).Wrap();
         if constexpr (HAX_UNITY_IS_MONO)
             return s_Method.Call<Transform>(System::Box(*this));
         else
@@ -52,13 +52,13 @@ namespace Unity
 
     System::Type Physics::typeof()
     {
-        static System::Type s_Type = System::Type::GetType("UnityEngine.PhysicsModule", "UnityEngine", "Physics", true);
+        static System::Type s_Type = System::Type::GetType("UnityEngine.PhysicsModule", ConstHash("UnityEngine"), ConstHash("Physics"), true);
         return s_Type;
     }
 
     System::Array<RaycastHit> Physics::SphereCastAll(const Vector3& origin, float radius, const Vector3& direction, float maxDistance, int layerMask)
     {
-        static auto s_Method = typeof().GetMethod("SphereCastAll", "UnityEngine.RaycastHit[](UnityEngine.Vector3,System.Single,UnityEngine.Vector3,System.Single,System.Int32)", true).Wrap();
+        static auto s_Method = typeof().GetMethod(ConstHash("SphereCastAll"), "UnityEngine.RaycastHit[](UnityEngine.Vector3,System.Single,UnityEngine.Vector3,System.Single,System.Int32)", true).Wrap();
 
         if constexpr (HAX_UNITY_IS_MONO)
             return s_Method.Call<System::Array<RaycastHit>>(System::Box(origin), radius, System::Box(direction), maxDistance, layerMask);
@@ -68,7 +68,7 @@ namespace Unity
 
     bool Physics::Raycast(const Vector3& origin, const Vector3& direction, RaycastHit* hitInfo, float maxDistance, int layerMask)
     {
-        static auto s_Method = typeof().GetMethod("Raycast", "System.Boolean(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.RaycastHit&,System.Single,System.Int32)", true).Wrap();
+        static auto s_Method = typeof().GetMethod(ConstHash("Raycast"), "System.Boolean(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.RaycastHit&,System.Single,System.Int32)", true).Wrap();
 
         if constexpr (HAX_UNITY_IS_MONO)
         {
@@ -83,21 +83,21 @@ namespace Unity
 
     System::Type Collider::typeof()
     {
-        static System::Type s_Type = System::Type::GetType("UnityEngine.PhysicsModule", "UnityEngine", "Collider", true);
+        static System::Type s_Type = System::Type::GetType("UnityEngine.PhysicsModule", ConstHash("UnityEngine"), ConstHash("Collider"), true);
         return s_Type;
     }
 
     bool Collider::GetEnabled()
     {
         THROW_IF_NULL();
-        static auto s_Method = typeof().GetMethod("get_enabled", nullptr, true).Wrap();
+        static auto s_Method = typeof().GetMethod(ConstHash("get_enabled"), nullptr, true).Wrap();
         return s_Method.Call<bool>(*this);
     }
 
     void Collider::SetEnabled(bool value)
     {
         THROW_IF_NULL();
-        static auto s_Method = typeof().GetMethod("set_enabled", nullptr, true).Wrap();
+        static auto s_Method = typeof().GetMethod(ConstHash("set_enabled"), nullptr, true).Wrap();
         return s_Method.Call<void>(*this, value);
     }
 
@@ -105,7 +105,7 @@ namespace Unity
     {
         THROW_IF_NULL();
 
-        static auto s_Method = typeof().GetMethod("get_bounds_Injected", nullptr, true).Wrap();
+        static auto s_Method = typeof().GetMethod(ConstHash("get_bounds_Injected"), nullptr, true).Wrap();
 
         Bounds ret;
         s_Method.InternalCall<void>(GetICallPtr(), &ret);
@@ -115,7 +115,7 @@ namespace Unity
 
     System::Type BoxCollider::typeof()
     {
-        static System::Type s_Type = System::Type::GetType("UnityEngine.PhysicsModule", "UnityEngine", "BoxCollider", true);
+        static System::Type s_Type = System::Type::GetType("UnityEngine.PhysicsModule", ConstHash("UnityEngine"), ConstHash("BoxCollider"), true);
         return s_Type;
     }
 
@@ -123,7 +123,7 @@ namespace Unity
     {
         THROW_IF_NULL();
 
-        static auto s_Method = typeof().GetMethod("get_center_Injected", nullptr, true).Wrap();
+        static auto s_Method = typeof().GetMethod(ConstHash("get_center_Injected"), nullptr, true).Wrap();
 
         Vector3 ret;
         s_Method.InternalCall<void>(GetICallPtr(), &ret);
@@ -135,7 +135,7 @@ namespace Unity
     {
         THROW_IF_NULL();
 
-        static auto s_Method = typeof().GetMethod("get_size_Injected", nullptr, true).Wrap();
+        static auto s_Method = typeof().GetMethod(ConstHash("get_size_Injected"), nullptr, true).Wrap();
 
         Vector3 ret;
         s_Method.InternalCall<void>(GetICallPtr(), &ret);

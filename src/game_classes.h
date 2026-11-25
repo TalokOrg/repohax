@@ -1,79 +1,63 @@
-#pragma once
-
-#include <third_party/haxsdk/unity/unity.h>
-
-struct PrefabRef : System::Object
-{
-    using System::Object::Object;
-
+#include "game_classes_decl.h"
+BEGIN_CLASS_BASE_EX(PrefabRef, System, Object)
     META("Assembly-CSharp", "", "PrefabRef");
-
-    Unity::GameObject Prefab() { THROW_IF_NULL(); return s_get_Prefab.Call<Unity::GameObject>(*this); }
+    CUSTOM_CODE(Unity::GameObject Prefab() { THROW_IF_NULL(); return s_get_Prefab.Call<Unity::GameObject>(*this); })
 
     FIELD(prefabName, System::String);
     FIELD(resourcePath, System::String);
 
-private:
     METHOD_WRAPPER(get_Prefab);
-};
+END_CLASS();
 
-struct MenuCursor : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(MenuCursor, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "MenuCursor");
-
     FIELD(showTimer, float);
-
     METHOD_WRAPPER(Update);
-};
+END_CLASS();
 
-struct PlayerHealth : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(PlayerHealth, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "PlayerHealth");
-
-    void HealOther(int healAmount, bool effect)
-    {
-        THROW_IF_NULL();
-        s_HealOther.Call<void>(*this, healAmount, effect);
-    }
-
+    CUSTOM_CODE(
+        void HealOther(int healAmount, bool effect)
+        {
+            THROW_IF_NULL();
+            s_HealOther.Call<void>(*this, healAmount, effect);
+        }
+    );
     FIELD(maxHealth, int);
     FIELD(health, int);
     FIELD(renderers, System::List<Unity::MeshRenderer>);
-
     METHOD_WRAPPER(Hurt);
     METHOD_WRAPPER(Update);
-private:
     METHOD_WRAPPER(HealOther);
-};
+END_CLASS();
 
-struct PlayerDeathHead;
-struct PhysGrabber;
-struct PlayerVoiceChat;
-struct PlayerTumble;
-struct MapToolController;
-struct PlayerAvatarVisuals;
-struct PlayerAvatar : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
+CUSTOM_CODE(
+    struct PlayerDeathHead;
+    struct PhysGrabber;
+    struct PlayerVoiceChat;
+    struct PlayerTumble;
+    struct MapToolController;
+    struct PlayerAvatarVisuals;
+);
 
+
+BEGIN_CLASS_BASE_EX(PlayerAvatar, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "PlayerAvatar");
-
-    void PlayerDeath(int enemyIndex)
-    {
-        THROW_IF_NULL();
-        s_PlayerDeath.Call<void>(*this, enemyIndex);
-    }
-
-    void Revive(bool revivedByTruck = false)
-    {
-        THROW_IF_NULL();
-        s_Revive.Call<void>(*this, revivedByTruck);
-    }
-
+    CUSTOM_CODE(
+        void PlayerDeath(int enemyIndex)
+        {
+            THROW_IF_NULL();
+            s_PlayerDeath.Call<void>(*this, enemyIndex);
+        }
+        void Revive(bool revivedByTruck = false)
+        {
+            THROW_IF_NULL();
+            s_Revive.Call<void>(*this, revivedByTruck);
+        }
+    );
     STATIC_FIELD(instance, PlayerAvatar);
     FIELD(playerHealth, PlayerHealth);
     FIELD(isLocal, bool);
@@ -93,36 +77,28 @@ struct PlayerAvatar : Unity::MonoBehaviour
     FIELD(playerTransform, Unity::Transform);
     FIELD(playerAvatarVisuals, PlayerAvatarVisuals);
     FIELD(voiceChatFetched, bool);
-
     METHOD_WRAPPER(OnDestroy);
     METHOD_WRAPPER(PlayerDeath);
     METHOD_WRAPPER(Revive);
-};
+END_CLASS();
 
-struct PlayerVoiceChat : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(PlayerVoiceChat, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "PlayerVoiceChat");
-
     FIELD(inLobbyMixer, bool);
-
-    void ToggleMixer(bool toggle, bool distorted)
-    {
-        THROW_IF_NULL();
-        s_ToggleMixer.Call<void>(*this, toggle, distorted);
-    }
-
-private:
+    CUSTOM_CODE(
+        void ToggleMixer(bool toggle, bool distorted)
+        {
+            THROW_IF_NULL();
+            s_ToggleMixer.Call<void>(*this, toggle, distorted);
+        }
+    );
     METHOD_WRAPPER(ToggleMixer);
-};
+END_CLASS();
 
-struct PlayerController : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(PlayerController, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "PlayerController");
-
     STATIC_FIELD(instance, PlayerController);
     FIELD(EnergyCurrent, float);
     FIELD(EnergyStart, float);
@@ -131,153 +107,120 @@ struct PlayerController : Unity::MonoBehaviour
     FIELD(CrouchSpeed, float);
     FIELD(JumpExtra, int);
     FIELD(SprintSpeedUpgrades, float);
-
     METHOD_WRAPPER(FixedUpdate);
     METHOD_WRAPPER(Update);
-};
+END_CLASS();
 
-struct PlayerTumble : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(PlayerTumble, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "PlayerTumble");
-
-    void TumbleRequest(bool _isTumbling, bool _playerInput) 
-    { 
-        THROW_IF_NULL(); 
-        s_TumbleRequest.Call<void, PlayerTumble, bool, bool>(*this, _isTumbling, _playerInput); 
-    }
-
+    CUSTOM_CODE(
+        void TumbleRequest(bool _isTumbling, bool _playerInput) 
+        { 
+            THROW_IF_NULL(); 
+            s_TumbleRequest.Call<void, PlayerTumble, bool, bool>(*this, _isTumbling, _playerInput); 
+        }
+    );
     FIELD(tumbleLaunch, int);
     FIELD(playerAvatar, PlayerAvatar);
-
     METHOD_WRAPPER(TumbleRequest);
-};
+END_CLASS();
 
-struct FlashlightController : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(FlashlightController, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "FlashlightController");
-
     FIELD(spotlight, Unity::Light);
     FIELD(baseIntensity, float);
-
     METHOD_WRAPPER(Update);
-};
+END_CLASS();
 
-struct ItemToggle : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(ItemToggle, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "ItemToggle");
-
-    void ToggleItem(bool toggle, int player = -1)
-    {
-        THROW_IF_NULL();
-        s_ToggleItem.Call<void, ItemToggle, bool, int>(*this, toggle, player);
-    }
-
+    CUSTOM_CODE(
+        void ToggleItem(bool toggle, int player = -1)
+        {
+            THROW_IF_NULL();
+            s_ToggleItem.Call<void, ItemToggle, bool, int>(*this, toggle, player);
+        }
+    );
     FIELD(toggleState, bool);
     FIELD(photonView, Unity::Photon::PhotonView);
-
-private:
     METHOD_WRAPPER(ToggleItem);
-};
+END_CLASS();
 
-struct ItemAttributes : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(ItemAttributes, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "ItemAttributes");
-
     FIELD(itemAssetName, System::String);
-};
+END_CLASS();
 
-struct ItemUpgrade : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(ItemUpgrade, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "ItemUpgrade");
-
     FIELD(upgradeDone, bool);
     FIELD(itemToggle, ItemToggle);
     FIELD(itemAttributes, ItemAttributes);
     FIELD(isPlayerUpgrade, bool);
     FIELD(photonView, Unity::Photon::PhotonView);
-
     METHOD_WRAPPER(Update);
-};
+END_CLASS();
 
-struct ItemHealthPack : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(ItemHealthPack, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "ItemHealthPack");
-
     FIELD(used, bool);
     FIELD(itemToggle, ItemToggle);
     FIELD(photonView, Unity::Photon::PhotonView);
     FIELD(itemAttributes, ItemAttributes);
-
     METHOD_WRAPPER(Update);
-};
+END_CLASS();
 
-struct SemiFunc
-{
+
+BEGIN_CLASS(SemiFunc)
     META("Assembly-CSharp", "", "SemiFunc");
-
-    static inline Unity::Camera MainCamera() 
-    { 
-        return s_MainCamera.Call<Unity::Camera>(); 
-    }
-
-    static inline bool OnScreen(const Unity::Vector3& pos, float paddWidth, float paddHeight) 
-    {
-        return s_OnScreen.Call<bool>(System::Box(pos), paddWidth, paddHeight); 
-    }
-
-    static inline bool IsMasterClientOrSingleplayer()
-    {
-        return s_IsMasterClientOrSingleplayer.Call<bool>();
-    }
-
-    static inline bool IsMultiplayer()
-    {
-        return s_IsMultiplayer.Call<bool>();
-    }
-
-    static inline bool IsMasterClient()
-    {
-        return s_IsMasterClient.Call<bool>();
-    }
-
-    static inline System::String PlayerGetSteamID(PlayerAvatar player)
-    {
-        return s_PlayerGetSteamID.Call<System::String>(player);
-    }
-
-    static inline int StatSetRunCurrency(int value)
-    {
-        return s_StatSetRunCurrency.Call<int, int>(value);
-    }
-
-    static inline int PhotonViewIDPlayerAvatarLocal()
-    {
-        return s_PhotonViewIDPlayerAvatarLocal.Call<int>();
-    }
-
-    static inline int LayerMaskGetVisionObstruct()//!
-    {
-        return s_LayerMaskGetVisionObstruct.Call<System::Boxed<Unity::LayerMask>>().Unbox().m_Mask;
-    }
-
-    static inline System::String PlayerGetName(PlayerAvatar player)
-    {
-        return s_PlayerGetName.Call<System::String>(player);
-    }
-
-private:
+    CUSTOM_CODE(
+        static inline Unity::Camera MainCamera() 
+        { 
+            return s_MainCamera.Call<Unity::Camera>(); 
+        }
+        static inline bool OnScreen(const Unity::Vector3& pos, float paddWidth, float paddHeight) 
+        {
+            return s_OnScreen.Call<bool>(System::Box(pos), paddWidth, paddHeight); 
+        }
+        static inline bool IsMasterClientOrSingleplayer()
+        {
+            return s_IsMasterClientOrSingleplayer.Call<bool>();
+        }
+        static inline bool IsMultiplayer()
+        {
+            return s_IsMultiplayer.Call<bool>();
+        }
+        static inline bool IsMasterClient()
+        {
+            return s_IsMasterClient.Call<bool>();
+        }
+        static inline System::String PlayerGetSteamID(PlayerAvatar player)
+        {
+            return s_PlayerGetSteamID.Call<System::String>(player);
+        }
+        static inline int StatSetRunCurrency(int value)
+        {
+            return s_StatSetRunCurrency.Call<int, int>(value);
+        }
+        static inline int PhotonViewIDPlayerAvatarLocal()
+        {
+            return s_PhotonViewIDPlayerAvatarLocal.Call<int>();
+        }
+        static inline int LayerMaskGetVisionObstruct()
+        {
+            return s_LayerMaskGetVisionObstruct.Call<System::Boxed<Unity::LayerMask>>().Unbox().m_Mask;
+        }
+        static inline System::String PlayerGetName(PlayerAvatar player)
+        {
+            return s_PlayerGetName.Call<System::String>(player);
+        }
+    );
     METHOD_WRAPPER(OnScreen);
     METHOD_WRAPPER(MainCamera);
     METHOD_WRAPPER(IsMasterClientOrSingleplayer);
@@ -288,67 +231,58 @@ private:
     METHOD_WRAPPER(PhotonViewIDPlayerAvatarLocal);
     METHOD_WRAPPER(LayerMaskGetVisionObstruct);
     METHOD_WRAPPER(PlayerGetName);
-};
+END_CLASS();
 
-struct PhysGrabObjectImpactDetector;
-struct PhysGrabObject : Unity::Behaviour
-{
-    using Unity::Behaviour::Behaviour;
+CUSTOM_CODE(
+    struct PhysGrabObjectImpactDetector;
+);
 
+
+BEGIN_CLASS_BASE_EX(PhysGrabObject, Unity, Behaviour)
     META("Assembly-CSharp", "", "PhysGrabObject");
-
     FIELD(grabbedLocal, bool);
     FIELD(centerPoint, Unity::Vector3);
     FIELD(boundingBox, Unity::Vector3);
     FIELD(midPoint, Unity::Vector3);
     FIELD(impactDetector, PhysGrabObjectImpactDetector);
-
     METHOD_WRAPPER(PhysicsGrabbingManipulation);
-};
+END_CLASS();
 
-struct PhysGrabber : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(PhysGrabber, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "PhysGrabber");
-
-    void PhysGrabOverChargeImpact()
-    {
-        THROW_IF_NULL();
-        s_PhysGrabOverChargeImpact.Call<void, PhysGrabber>(*this);
-    }
-
+    CUSTOM_CODE(
+        void PhysGrabOverChargeImpact()
+        {
+            THROW_IF_NULL();
+            s_PhysGrabOverChargeImpact.Call<void, PhysGrabber>(*this);
+        }
+    );
     FIELD(grabRange, float);
     FIELD(grabStrength, float);
     FIELD(throwStrength, float);
-
     METHOD_WRAPPER(PhysGrabLogic);
     METHOD_WRAPPER(RayCheck);
     METHOD_WRAPPER(PhysGrabOverChargeImpact);
     METHOD_WRAPPER(PhysGrabOverCharge);
-};
+END_CLASS();
 
-struct Level : Unity::Object
-{
-    using Unity::Object::Object;
 
+BEGIN_CLASS_BASE_EX(Level, Unity, Object)
     META("Assembly-CSharp", "", "Level");
-
     FIELD(NarrativeName, System::String);
-};
+END_CLASS();
 
-struct RunManager : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(RunManager, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "RunManager");
-
-    void ChangeLevel(bool completedLevel, bool levelFailed, int changeLevelType = 0)
-    {
-        THROW_IF_NULL();
-        s_ChangeLevel.Call<void, RunManager, bool, bool, int>(*this, completedLevel, levelFailed, changeLevelType);
-    }
-
+    CUSTOM_CODE(
+        void ChangeLevel(bool completedLevel, bool levelFailed, int changeLevelType = 0)
+        {
+            THROW_IF_NULL();
+            s_ChangeLevel.Call<void, RunManager, bool, bool, int>(*this, completedLevel, levelFailed, changeLevelType);
+        }
+    );
     STATIC_FIELD(instance, RunManager);
     FIELD(levels, System::List<Level>);
     FIELD(levelCurrent, Level);
@@ -358,56 +292,42 @@ struct RunManager : Unity::MonoBehaviour
     FIELD(previousRunLevel, Level);
     FIELD(levelsCompleted, int);
     FIELD(levelIsShop, bool);
-
     METHOD_WRAPPER(ChangeLevel);
     METHOD_WRAPPER(SetRunLevel);
-};
+END_CLASS();
 
-struct GameDirector : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(GameDirector, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "GameDirector");
-
     STATIC_FIELD(instance, GameDirector);
     FIELD(MainCamera, Unity::Camera);
     FIELD(currentState, int);
     FIELD(PlayerList, System::List<PlayerAvatar>);
-};
+END_CLASS();
 
-struct GameDirector_gameState
-{
-    META("Assembly-CSharp", "", "GameDirector/gameState");
 
+BEGIN_CLASS(GameDirector_gameState)
+    META_NESTED("Assembly-CSharp", "", "GameDirector", "gameState");
     ENUM_VALUE(Main);
-};
+END_CLASS();
 
-struct SpectateCamera : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(SpectateCamera, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "SpectateCamera");
-
     STATIC_FIELD(instance, SpectateCamera);
     FIELD(headEnergy, float);
-    FIELD(headEnergyEnough, bool);    
-
+    FIELD(headEnergyEnough, bool);
     METHOD_WRAPPER(HeadEnergyLogic);
-};
+END_CLASS();
 
-struct PlayerHealthGrab : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(PlayerHealthGrab, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "PlayerHealthGrab");
-};
+END_CLASS();
 
-struct PlayerAvatarVisuals : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(PlayerAvatarVisuals, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "PlayerAvatarVisuals");
-
     FIELD(playerAvatar, PlayerAvatar);
     FIELD(isMenuAvatar, bool);
     FIELD(meshParent, Unity::GameObject);
@@ -415,122 +335,99 @@ struct PlayerAvatarVisuals : Unity::MonoBehaviour
     FIELD(headSideTransform, Unity::Transform);
     FIELD(legTwistTransform, Unity::Transform);
     FIELD(showSelfOverrideTimer, float);
-
     METHOD_WRAPPER(Update);
-};
+END_CLASS();
 
-struct GameManager : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(GameManager, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "GameManager");
-
     STATIC_FIELD(instance, GameManager);
     PROPERTY(gameMode, int);
-};
+END_CLASS();
 
-struct MapToolController : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(MapToolController, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "MapToolController");
-
     FIELD(Active, bool);
-};
+END_CLASS();
 
-struct EnemyRigidbody : Unity::Behaviour
-{
-    using Unity::Behaviour::Behaviour;
 
+BEGIN_CLASS_BASE_EX(EnemyRigidbody, Unity, Behaviour)
     META("Assembly-CSharp", "", "EnemyRigidbody");
-
     FIELD(physGrabObject, PhysGrabObject);
     FIELD(grabShakeReleaseTimer, float);
     FIELD(grabStrengthTimer, float);
     FIELD(grabStrengthTime, float);
     FIELD(grabTimeCurrent, float);
-
     METHOD_WRAPPER(FixedUpdate);
-};
+END_CLASS();
 
-struct EnemyHealth : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(EnemyHealth, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "EnemyHealth");
-
-    void Hurt(int damage, const Unity::Vector3& hurtDirection)
-    {
-        THROW_IF_NULL();
-        s_Hurt.Call<void>(*this, damage, System::Box(hurtDirection));
-    }
-
+    CUSTOM_CODE(
+        void Hurt(int damage, const Unity::Vector3& hurtDirection)
+        {
+            THROW_IF_NULL();
+            s_Hurt.Call<void>(*this, damage, System::Box(hurtDirection));
+        }
+    );
     FIELD(healthCurrent, int);
     FIELD(health, int);
     FIELD(dead, bool);
-
     METHOD_WRAPPER(Hurt);
-};
+END_CLASS();
 
-struct EnemyState
-{
+
+BEGIN_CLASS(EnemyState)
     META("Assembly-CSharp", "", "EnemyState");
-
     ENUM_VALUE(None);
     ENUM_VALUE(Spawn);
     ENUM_VALUE(Despawn);
-};
+END_CLASS();
 
-struct EnemyParent;
-struct Enemy : Unity::Behaviour
-{
+CUSTOM_CODE(
+    struct EnemyParent;
+);
+
+
+BEGIN_CLASS_BASE_EX(Enemy, Unity, Behaviour)
     META("Assembly-CSharp", "", "Enemy");
-
     FIELD(Rigidbody, EnemyRigidbody);
     FIELD(CenterTransform, Unity::Transform);
     FIELD(Health, EnemyHealth);
     FIELD(CurrentState, int);
     FIELD_EX(enemyParent, "EnemyParent", EnemyParent);
-
     METHOD_WRAPPER(Update);
-};
+END_CLASS();
 
-struct LocalizedAsset : Unity::Object
-{
-    using Unity::Object::Object;
 
+BEGIN_CLASS_BASE_EX(LocalizedAsset, Unity, Object)
     META("Assembly-CSharp", "", "LocalizedAsset");
-
     METHOD_WRAPPER_EX(GetLocalizedString, "System.String(UnityEngine.Localization.Locale)");
+    CUSTOM_CODE(
+        System::String GetLocalizedString() { THROW_IF_NULL(); return s_GetLocalizedString.Call<System::String>(*this, nullptr); }
+    );
+END_CLASS();
 
-    System::String GetLocalizedString() { THROW_IF_NULL(); return s_GetLocalizedString.Call<System::String>(*this, nullptr); }
-};
 
-struct EnemyParent : Unity::Behaviour
-{
+BEGIN_CLASS_BASE_EX(EnemyParent, Unity, Behaviour)
     META("Assembly-CSharp", "", "EnemyParent");
-
     FIELD_EX(enemy, "Enemy", Enemy);
     FIELD(Spawned, bool);
     FIELD(enemyName, System::String);
     FIELD(enemyNameLocalized, LocalizedAsset);
-};
+END_CLASS();
 
-struct EnemySetup : Unity::Object
-{
-    using Unity::Object::Object;
 
+BEGIN_CLASS_BASE_EX(EnemySetup, Unity, Object)
     META("Assembly-CSharp", "", "EnemySetup");
-
     FIELD(spawnObjects, System::List<PrefabRef>);
-};
+END_CLASS();
 
-struct EnemyDirector : Unity::Behaviour
-{
-    using Unity::Behaviour::Behaviour;
 
+BEGIN_CLASS_BASE_EX(EnemyDirector, Unity, Behaviour)
     META("Assembly-CSharp", "", "EnemyDirector");
-
     STATIC_FIELD(instance, EnemyDirector);
     FIELD(enemiesSpawned, System::List<EnemyParent>);
     FIELD(enemiesDifficulty1, System::List<EnemySetup>);
@@ -539,366 +436,295 @@ struct EnemyDirector : Unity::Behaviour
     FIELD(debugNoVision, bool);
     FIELD(debugNoGrabMaxTime, bool);
     FIELD(debugEasyGrab, bool);
-};
+END_CLASS();
 
-struct RoomVolume : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(RoomVolume, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "RoomVolume");
-        
-    void SetExplored()
-    {
-        THROW_IF_NULL();
-        s_SetExplored.Call<void, RoomVolume>(*this);
-    }
-
-private:
+    CUSTOM_CODE(
+        void SetExplored()
+        {
+            THROW_IF_NULL();
+            s_SetExplored.Call<void, RoomVolume>(*this);
+        }
+    );
     METHOD_WRAPPER(SetExplored);
-};
+END_CLASS();
 
-struct LevelPoint : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(LevelPoint, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "LevelPoint");
-
     FIELD(Room, RoomVolume);
-};
+END_CLASS();
 
-struct LevelGenerator : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(LevelGenerator, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "LevelGenerator");
-
-    void EnemySpawn(EnemySetup enemySetup, Unity::Vector3 position)
-    {
-        THROW_IF_NULL();
-        s_EnemySpawn.Call<void>(*this, enemySetup, System::Box(position));
-    }
-
+    CUSTOM_CODE(
+        void EnemySpawn(EnemySetup enemySetup, Unity::Vector3 position)
+        {
+            THROW_IF_NULL();
+            s_EnemySpawn.Call<void>(*this, enemySetup, System::Box(position));
+        }
+    );
     STATIC_FIELD(Instance, LevelGenerator);
     FIELD(LevelPathPoints, System::List<LevelPoint>);
     FIELD(Generated, bool);
-
-private:
     METHOD_WRAPPER(EnemySpawn);
-};
+END_CLASS();
 
-struct EnemySlowMouth : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(EnemySlowMouth, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "EnemySlowMouth");
-
     FIELD(attachedTimer, float);
-};
+END_CLASS();
 
-struct MenuManager : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(MenuManager, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "MenuManager");
-
     STATIC_FIELD(instance, MenuManager);
     FIELD(currentMenuPage, Component);
-};
+END_CLASS();
 
-struct PhysGrabObjectImpactDetector : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(PhysGrabObjectImpactDetector, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "PhysGrabObjectImpactDetector");
-
-    void HealLogic(float healAmount, const Unity::Vector3& healingPoint)
-    {
-        s_HealLogic.Call<void>(*this, healAmount, System::Box(healingPoint));
-    }
-
+    CUSTOM_CODE(
+        void HealLogic(float healAmount, const Unity::Vector3& healingPoint)
+        {
+            s_HealLogic.Call<void>(*this, healAmount, System::Box(healingPoint));
+        }
+    );
     FIELD(isValuable, bool);
     FIELD(impactDisabledTimer, float);
     FIELD(photonView, Unity::Photon::PhotonView);
-
     METHOD_WRAPPER(FixedUpdate);
     METHOD_WRAPPER(Break);
     METHOD_WRAPPER(DestroyObject);
-private:
     METHOD_WRAPPER(HealLogic);
-};
+END_CLASS();
 
-struct ItemBattery : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(ItemBattery, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "ItemBattery");
-
-    void SetBatteryLife(int batteryLife)
-    {
-        THROW_IF_NULL();
-        s_SetBatteryLife.Call<void>(*this, batteryLife);
-    }
-
-    void BatteryFullPercentChange(int batteryLifeInt, bool charge = false, bool playSound = true)
-    {
-        THROW_IF_NULL();
-        s_BatteryFullPercentChange.Call<void>(*this, batteryLifeInt, charge, playSound);
-    }
-
+    CUSTOM_CODE(
+        void SetBatteryLife(int batteryLife)
+        {
+            THROW_IF_NULL();
+            s_SetBatteryLife.Call<void>(*this, batteryLife);
+        }
+        void BatteryFullPercentChange(int batteryLifeInt, bool charge = false, bool playSound = true)
+        {
+            THROW_IF_NULL();
+            s_BatteryFullPercentChange.Call<void>(*this, batteryLifeInt, charge, playSound);
+        }
+    );
     FIELD(batteryLife, float);
     FIELD(batteryLifeInt, int);
     FIELD(batteryBars, int);
     FIELD(physGrabObject, PhysGrabObject);
-
     METHOD_WRAPPER(Update);
     METHOD_WRAPPER(SetBatteryLife);
     METHOD_WRAPPER(BatteryFullPercentChange);
-};
+END_CLASS();
 
-struct ValuableObject : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(ValuableObject, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "ValuableObject");
-
-    void Discover(int state)
-    {
-        THROW_IF_NULL();
-        s_Discover.Call<void, ValuableObject, int>(*this, state);
-    }
-
+    CUSTOM_CODE(
+        void Discover(int state)
+        {
+            THROW_IF_NULL();
+            s_Discover.Call<void, ValuableObject, int>(*this, state);
+        }
+    );
     FIELD(physGrabObject, PhysGrabObject);
     FIELD(dollarValueCurrent, float);
-
-private:
     METHOD_WRAPPER(Discover);
-};
+END_CLASS();
 
-struct CosmeticWorldObjectSetup : System::Object
-{
-    using System::Object::Object;
 
-    META("Assembly-CSharp", "", "ValuableDirector/CosmeticWorldObjectSetup");
-
+BEGIN_CLASS_BASE_EX(CosmeticWorldObjectSetup, System, Object)
+    META_NESTED("Assembly-CSharp", "", "ValuableDirector", "CosmeticWorldObjectSetup");
     FIELD(prefab, PrefabRef);
-};
+END_CLASS();
 
-struct ValuableDirector : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(ValuableDirector, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "ValuableDirector");
-
     STATIC_FIELD(instance, ValuableDirector);
     FIELD(valuableList, System::List<ValuableObject>);
     FIELD(cosmeticWorldObjectSetups, System::List<CosmeticWorldObjectSetup>);
-};
+    METHOD_WRAPPER(Awake);
+END_CLASS();
 
-struct ItemGun : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(ItemGun, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "ItemGun");
-
     FIELD(gunRandomSpread, float);
     FIELD(physGrabObject, PhysGrabObject);
     FIELD(gunMuzzle, Unity::Transform);
     FIELD(gunRange, float);
-
     METHOD_WRAPPER(Shoot);
     METHOD_WRAPPER(Update);
-};
+END_CLASS();
 
 
-
-struct Item : Unity::Object
-{
-    using Unity::Object::Object;
-
+BEGIN_CLASS_BASE_EX(Item, Unity, Object)
     META("Assembly-CSharp", "", "Item");
-
     FIELD(prefab, PrefabRef);
     FIELD(itemName, System::String);
     FIELD(itemNameLocalized, LocalizedAsset);
-};
+END_CLASS();
 
-struct LocalizationManager
-{
+
+BEGIN_CLASS(LocalizationManager)
     META("Assembly-CSharp", "", "LocalizationManager");
-
     METHOD_WRAPPER(SwitchLocale);
-};
+END_CLASS();
 
-struct StatsManager : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(StatsManager, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "StatsManager");
-
-    void LoadItemsFromFolder()
-    {
-        THROW_IF_NULL();
-        s_LoadItemsFromFolder.Call<void, StatsManager>(*this);
-    }
-
+    CUSTOM_CODE(
+        void LoadItemsFromFolder()
+        {
+            THROW_IF_NULL();
+            s_LoadItemsFromFolder.Call<void, StatsManager>(*this);
+        }
+    );
     STATIC_FIELD(instance, StatsManager);
     FIELD(itemDictionary, System::Dictionary<System::String COMMA Item>);
     METHOD_WRAPPER(LoadItemsFromFolder);
-};
+END_CLASS();
 
-struct ExtractionPoint : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(ExtractionPoint, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "ExtractionPoint");
-
     FIELD(isLocked, bool);
     FIELD(currentState, int);
-
-    void HaulGoalSet(int value)
-    {
-        THROW_IF_NULL();
-        s_HaulGoalSet.Call<void, ExtractionPoint, int>(*this, value);
-    }
-
-    void OnClick()
-    {
-        THROW_IF_NULL();
-        s_OnClick.Call<void, ExtractionPoint>(*this);
-    }
-
-private:
+    CUSTOM_CODE(
+        void HaulGoalSet(int value)
+        {
+            THROW_IF_NULL();
+            s_HaulGoalSet.Call<void, ExtractionPoint, int>(*this, value);
+        }
+        void OnClick()
+        {
+            THROW_IF_NULL();
+            s_OnClick.Call<void, ExtractionPoint>(*this);
+        }
+    );
     METHOD_WRAPPER(HaulGoalSet);
     METHOD_WRAPPER(OnClick);
-};
+END_CLASS();
 
-struct CosmeticWorldObject : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(CosmeticWorldObject, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "CosmeticWorldObject");
-
     FIELD(rarity, int);
-};
+END_CLASS();
 
-struct RoundDirector : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(RoundDirector, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "RoundDirector");
-
-    void ExtractionPointsUnlock()
-    {
-        THROW_IF_NULL();
-        s_ExtractionPointsUnlock.Call<void>(*this);
-    }
-
+    CUSTOM_CODE(
+        void ExtractionPointsUnlock()
+        {
+            THROW_IF_NULL();
+            s_ExtractionPointsUnlock.Call<void>(*this);
+        }
+    );
     STATIC_FIELD(instance, RoundDirector);
     FIELD(extractionPointActive, bool);
     FIELD(extractionPointCurrent, ExtractionPoint);
     FIELD(extractionPointList, System::List<Unity::GameObject>);
     FIELD(cosmeticWorldObjects, System::List<CosmeticWorldObject>);
-
-private:
     METHOD_WRAPPER(ExtractionPointsUnlock);
-};
+END_CLASS();
 
-struct ExtractionPoint_State
-{
-    META("Assembly-CSharp", "", "ExtractionPoint/State");
 
+BEGIN_CLASS(ExtractionPoint_State)
+    META_NESTED("Assembly-CSharp", "", "ExtractionPoint", "State");
     ENUM_VALUE(Complete);
     ENUM_VALUE(Active);
     ENUM_VALUE(Idle);
-};
+END_CLASS();
 
-struct TruckSafetySpawnPoint : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(TruckSafetySpawnPoint, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "TruckSafetySpawnPoint");
-
     STATIC_FIELD(instance, TruckSafetySpawnPoint);
-};
+END_CLASS();
 
-struct PlayerDeathHead : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(PlayerDeathHead, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "PlayerDeathHead");
-
     FIELD(colliders, System::Array<Unity::Collider>);
     FIELD(meshRenderers, System::List<Unity::MeshRenderer>);
     FIELD(eyeRenderers, System::Array<Unity::MeshRenderer>);
-};
+END_CLASS();
 
-struct MetaManager : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(MetaManager, Unity, MonoBehaviour)
     META("Assembly-CSharp", "", "MetaManager");
-
-    bool CosmeticUnlockAll()
-    {
-        THROW_IF_NULL();
-        return s_CosmeticUnlockAll.Call<bool, MetaManager>(*this);
-    }
-
-    void Reset()
-    {
-        THROW_IF_NULL();
-        s_Reset.Call<void, MetaManager>(*this);
-    }
-
+    CUSTOM_CODE(
+        bool CosmeticUnlockAll()
+        {
+            THROW_IF_NULL();
+            return s_CosmeticUnlockAll.Call<bool, MetaManager>(*this);
+        }
+        void Reset()
+        {
+            THROW_IF_NULL();
+            s_Reset.Call<void, MetaManager>(*this);
+        }
+    );
     STATIC_FIELD(instance, MetaManager);
     FIELD(cosmeticUnlocks, void*);
     METHOD_WRAPPER(CosmeticEquip);
-private:
     METHOD_WRAPPER(CosmeticUnlockAll);
     METHOD_WRAPPER(Reset);
-};
+END_CLASS();
 
-struct EventSystem : Unity::MonoBehaviour
-{
-    using Unity::MonoBehaviour::MonoBehaviour;
 
+BEGIN_CLASS_BASE_EX(EventSystem, Unity, MonoBehaviour)
     META("UnityEngine.UI", "UnityEngine.EventSystems", "EventSystem");
-
     METHOD_WRAPPER(Update);
-};
+END_CLASS();
 
-struct UnityCursor
-{
+
+BEGIN_CLASS(UnityCursor)
     META("UnityEngine.CoreModule", "UnityEngine", "Cursor");
     METHOD_WRAPPER(set_visible);
-};
+END_CLASS();
 
-struct PostProcessLayer
-{
+
+BEGIN_CLASS(PostProcessLayer)
     META("Unity.Postprocessing.Runtime", "UnityEngine.Rendering.PostProcessing", "PostProcessLayer");
     METHOD_WRAPPER(BuildCommandBuffers);
-};
+END_CLASS();
 
-struct Physics
-{
+
+BEGIN_CLASS(Physics)
     META("UnityEngine.PhysicsModule", "UnityEngine", "Physics");
     METHOD_WRAPPER_EX(Raycast, "System.Boolean(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.RaycastHit&,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction)");
-};
+END_CLASS();
 
-struct Camera
-{
+
+BEGIN_CLASS(Camera)
     META("UnityEngine.CoreModule", "UnityEngine", "Camera");
     METHOD_WRAPPER(FireOnPreRender);
-};
+END_CLASS();
 
-struct MenuPageCosmetics
-{
+
+BEGIN_CLASS(MenuPageCosmetics)
     META("Assembly-CSharp", "", "MenuPageCosmetics");
     METHOD_WRAPPER(RefreshScrollContent);
-};
+END_CLASS();
 
-struct MenuElementCosmeticButton
-{
+
+BEGIN_CLASS(MenuElementCosmeticButton)
     META("Assembly-CSharp", "", "MenuElementCosmeticButton");
     METHOD_WRAPPER(Start);
-};
+END_CLASS();

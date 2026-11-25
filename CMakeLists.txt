@@ -13,7 +13,7 @@ if(MSVC)
     string(REPLACE "/Ob0" "/Ob1" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
 endif()
 
-add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+add_compile_definitions(UNICODE _UNICODE)
 
 file(GLOB_RECURSE SRC_FILES 
     "${CMAKE_SOURCE_DIR}/src/*.cpp"
@@ -42,8 +42,13 @@ if(MSVC)
         INTERPROCEDURAL_OPTIMIZATION_RELWITHDEBINFO ON
     )
 
+    # /Zi нужен в Release, чтобы SizeBench получил полные приватные символы в .pdb
+    target_compile_options(RepoHax PRIVATE
+        "$<$<CONFIG:Release>:/Zi>"
+    )
+
     target_link_options(RepoHax PRIVATE
-        "$<$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>:/INCREMENTAL:NO>"
+        "$<$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>:/INCREMENTAL:NO;/OPT:REF;/OPT:ICF;/DEBUG:FULL>"
     )
 endif()
 

@@ -221,7 +221,7 @@ constexpr usize GetTypeId()
 template<CharT T, usize MaxLength = 128>
 struct BasicStringBuilder
 {
-    static_assert(MaxLength <= 512);
+    static_assert(MaxLength <= 1024);
 
     BasicStringBuilder() = default;
 

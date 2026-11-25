@@ -1,64 +1,59 @@
-#define HAX_UNITY_INCLUDE_UVM
 #include "unity_mscorlib.h"
+#include "../vm.h"
+#include "haxsdk/unity/unity.h"
 
-#define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 #include <TlHelp32.h>
 #include <bit>
-
-namespace Unity
-{
-    extern bool g_ICallsReturnHandle;
-}
 
 // Classes
 namespace System
 {
     Type Int32::typeof()
     {
-        static Type s_Type = Type::GetType("mscorlib", "System", "Int32", true);
+        static Type s_Type = Type::GetType("mscorlib", ConstHash("System"), ConstHash("Int32"), true);
         return s_Type;
     }
 
     Type UInt32::typeof()
     {
-        static Type s_Type = Type::GetType("mscorlib", "System", "UInt32", true);
+        static Type s_Type = Type::GetType("mscorlib", ConstHash("System"), ConstHash("UInt32"), true);
         return s_Type;
     }
 
     Type Single::typeof()
     {
-        static Type s_Type = Type::GetType("mscorlib", "System", "Single", true);
+        static Type s_Type = Type::GetType("mscorlib", ConstHash("System"), ConstHash("Single"), true);
         return s_Type;
     }
 
     Type Double::typeof()
     {
-        static Type s_Type = Type::GetType("mscorlib", "System", "Single", true);
+        static Type s_Type = Type::GetType("mscorlib", ConstHash("System"), ConstHash("Double"), true);
         return s_Type;
     }
 
     Type Char::typeof()
     {
-        static Type s_Type = Type::GetType("mscorlib", "System", "Char", true);
+        static Type s_Type = Type::GetType("mscorlib", ConstHash("System"), ConstHash("Char"), true);
         return s_Type;
     }
 
     Type IntPtr::typeof()
     {
-        static Type s_Type = Type::GetType("mscorlib", "System", "IntPtr", true);
+        static Type s_Type = Type::GetType("mscorlib", ConstHash("System"), ConstHash("IntPtr"), true);
         return s_Type;
     }
 
     Type UInt16::typeof()
     {
-        static Type s_Type = Type::GetType("mscorlib", "System", "UInt16", true);
+        static Type s_Type = Type::GetType("mscorlib", ConstHash("System"), ConstHash("UInt16"), true);
         return s_Type;
     }
 
     Type Boolean::typeof()
     {
-        static Type s_Type = Type::GetType("mscorlib", "System", "Boolean", true);
+        static Type s_Type = Type::GetType("mscorlib", ConstHash("System"), ConstHash("Boolean"), true);
         return s_Type;
     }
 
@@ -78,7 +73,7 @@ namespace System
 
     Type Object::typeof()
     {
-        static Type s_Type = Type::GetType("mscorlib", "System", "Object", true);
+        static Type s_Type = Type::GetType("mscorlib", ConstHash("System"), ConstHash("Object"), true);
         return s_Type;
     }
 
@@ -96,35 +91,32 @@ namespace System
     //! Crash on boxed objects
     String Object::ToString() const
     {
-        static auto s_Method = typeof().GetMethod("ToString", nullptr, true);
+        static auto s_Method = typeof().GetMethod(ConstHash("ToString"), nullptr, true);
         return s_Method.GetVirtualImpl(*this).Wrap(MethodInfoWrapperFlags::Thunk).Call<String, Object>(*this);
     }
 
     bool Object::Equals(Object obj) const
     {
-        static auto s_Method = typeof().GetMethod("Equals", "System.Boolean(System.Object)", true);
+        static auto s_Method = typeof().GetMethod(ConstHash("Equals"), "System.Boolean(System.Object)", true);
         return s_Method.GetVirtualImpl(*this).Wrap(MethodInfoWrapperFlags::Thunk).Call<bool, Object, Object>(*this, obj);
     }
 
     Type Assembly::typeof()
     {
-        static Type s_Type = Type::GetType("mscorlib", "System", "RuntimeAssembly", true);
+        static Type s_Type = Type::GetType("mscorlib", ConstHash("System"), ConstHash("RuntimeAssembly"), true);
         return s_Type;
     }
 
-    Assembly Assembly::Load(const char* assemblyString)
+    Assembly Assembly::Load(const c8* assemblyString)
     {
-        static HashMap<const char*, UvmReflectionAssembly*> s_Cache;
-
-        UvmReflectionAssembly*& cached = s_Cache.FindOrAdd(assemblyString);
-
-        if (cached == nullptr)
+        auto& cached = (UvmReflectionAssembly*&)Unity::Internal::GetAssembliesCache().FindOrAdd(assemblyString);
+        if (!cached)
         {
             using Func = void*(*)(void*, void*, MonoError*);
-            static Func s_ICall = (Func)uvm_lookup_internal_call(uvm_class_get_method_from_name(uvm_assembly_get_class(), "load_with_partial_name", {}));
+            static Func s_ICall = (Func)uvm_lookup_internal_call(uvm_class_get_method_from_name(uvm_assembly_get_class(), ConstHash("load_with_partial_name"), {}));
             HAX_ASSERT(s_ICall != nullptr);
 
-            UvmString* str = uvm_string_new_len(assemblyString, (uint32_t)strlen(assemblyString));
+            UvmString* str = uvm_string_new_len(assemblyString, (u32)strlen(assemblyString));
             void* result = nullptr;
 
             if constexpr (HAX_UNITY_IS_MONO)
@@ -138,22 +130,24 @@ namespace System
                 result = s_ICall(str, nullptr, nullptr);
             }
 
-            cached = Unity::g_ICallsReturnHandle ? *(UvmReflectionAssembly**)result : (UvmReflectionAssembly*)result;
+            cached = Unity::Internal::ICallsReturnHandle() 
+                ? *(UvmReflectionAssembly**)result 
+                : (UvmReflectionAssembly*)result;
         }
 
         return std::bit_cast<Assembly>(cached);
     }
 
-    Type Assembly::GetType(const char* namespaze, const char* name, bool assertOnError) const
+    Type Assembly::GetType(usize namespaze, usize name, bool assertOnError) const
     {
         THROW_IF_NULL();
 
         UvmAssembly* uvmAssembly = (UvmAssembly*)m_UvmReflectionAssembly->m_UvmAssembly;
         UvmImage* uvmImage = uvm_assembly_get_image(uvmAssembly);
-        UvmClass* klass = uvm_class_from_name(uvmImage, namespaze, name);
+        UvmClass* klass = uvm_class_from_hash(uvmImage, namespaze, name);
         if (klass == nullptr)
         {
-            HAX_PANIC(!assertOnError, L"Class %hs.%hs not found", namespaze, name);
+            HAX_PANIC(!assertOnError, L"Class 0x%zX.0x%zX not found", namespaze, name);
             return null;
         }
 
@@ -163,24 +157,24 @@ namespace System
 
     Type Type::typeof()
     {
-        static Type s_Type = GetType("mscorlib", "System", "RuntimeType", true);
+        static Type s_Type = GetType("mscorlib", ConstHash("System"), ConstHash("RuntimeType"), true);
         return s_Type;
     }
 
-    Type Type::GetType(const char* assembly, const char* namespaze, const char* name, bool assertOnError)
+    Type Type::GetType(const c8* assembly, usize namespaze, usize name, bool assertOnError)
     {
         UvmReflectionAssembly* refAssembly = std::bit_cast<UvmReflectionAssembly*>(Assembly::Load(assembly));
         if (refAssembly == null)
         {
-            HAX_PANIC(!assertOnError, L"Assembly %hs not found", name);
+            HAX_PANIC(!assertOnError, L"Assembly 0x%zX not found", assembly);
             return null;
         }
 
         UvmImage* img = uvm_assembly_get_image(refAssembly->UvmAssembly);
-        UvmClass* klass = uvm_class_from_name(img, namespaze, name);
+        UvmClass* klass = uvm_class_from_hash(img, namespaze, name);
         if (klass == nullptr)
         {
-            HAX_PANIC(!assertOnError, L"Class %hs.%hs not found", namespaze, name);
+            HAX_PANIC(!assertOnError, L"Class 0x%zX.0x%zX not found", namespaze, name);
             return null;
         }
 
@@ -193,7 +187,7 @@ namespace System
         THROW_IF_NULL();
 
         using Func = void*(*)(const void*, void*);
-        static Func s_ICall = (Func)uvm_lookup_internal_call(uvm_class_get_method_from_name(uvm_runtime_type_handle_get_class(), "GetAssembly", {}));
+        static Func s_ICall = (Func)uvm_lookup_internal_call(uvm_class_get_method_from_name(uvm_runtime_type_handle_get_class(), ConstHash("GetAssembly"), {}));
 
         void* result;
         if constexpr (HAX_UNITY_IS_MONO)
@@ -204,7 +198,7 @@ namespace System
         else
             result = s_ICall(m_Ptr, nullptr);
 
-        return Unity::g_ICallsReturnHandle ? *(System::Assembly*)result : std::bit_cast<System::Assembly>(result);
+        return Unity::Internal::ICallsReturnHandle() ? *(System::Assembly*)result : std::bit_cast<System::Assembly>(result);
     }
 
     const char* Type::Name() const
@@ -249,12 +243,12 @@ namespace System
         return uvm_class_is_valuetype(klass);
     }
 
-    FieldInfo Type::GetField(const char* name, bool assertOnError) const
+    FieldInfo Type::GetField(usize name, bool assertOnError) const
     {
         THROW_IF_NULL();
 
         UvmClass* klass = uvm_class_from_system_type((UvmReflectionType*)m_Ptr);
-        UvmField* field = uvm_class_get_field_from_name(klass, name);
+        UvmField* field = uvm_class_get_field_from_hash(klass, name);
         UvmReflectionField* refField = uvm_field_get_object(field);
 
         HAX_PANIC(!assertOnError || refField != nullptr, L"Field %hs.%hs not found", uvm_class_get_name(klass), name);
@@ -262,7 +256,7 @@ namespace System
         return std::bit_cast<FieldInfo>(refField);
     }
 
-    MethodInfo Type::GetMethod(const char* name, const char* sig, bool assertOnError) const
+    MethodInfo Type::GetMethod(usize name, const char* sig, bool assertOnError) const
     {
         THROW_IF_NULL();
 
@@ -273,6 +267,26 @@ namespace System
         HAX_PANIC(!assertOnError || refMethod != nullptr, L"Method %hs.%hs not found", uvm_class_get_name(klass), name);
 
         return std::bit_cast<MethodInfo>(refMethod);
+    }
+
+    Type Type::GetNestedType(usize name, bool assertOnError)
+    {
+        THROW_IF_NULL();
+
+        UvmClass* klass = uvm_class_from_system_type((UvmReflectionType*)m_Ptr);
+        void* iter = nullptr;
+        UvmClass* nested = nullptr;
+        while ((nested = uvm_class_get_nested_types(klass, &iter)) != nullptr)
+        {
+            const char* nestedName = uvm_class_get_name(nested);
+            if (nestedName && Hash(nestedName) == name)
+            {
+                return std::bit_cast<Type>(uvm_type_get_object(uvm_class_get_type(nested)));
+            }
+        }
+
+        HAX_PANIC(!assertOnError, L"Nested typenot found");
+        return null;
     }
 
     Type Type::MakeArrayType() const
@@ -289,7 +303,7 @@ namespace System
     Type Type::MakeGenericType(Array<Type> types) const
     {
         THROW_IF_NULL();
-        static auto s_Method = typeof().GetMethod("MakeGenericType", "System.Type(System.Type[])", true).Wrap();
+        static auto s_Method = typeof().GetMethod(ConstHash("MakeGenericType"), "System.Type(System.Type[])", true).Wrap();
         return s_Method.Call<Type>(*this, types);
     }
 
@@ -334,7 +348,7 @@ namespace System
 
     Type String::typeof()
     {
-        static Type s_Type = Type::GetType("mscorlib", "System", "String", true);
+        static Type s_Type = Type::GetType("mscorlib", ConstHash("System"), ConstHash("String"), true);
         return s_Type;
     }
 
@@ -350,13 +364,13 @@ namespace System
 
     String String::Concat(String s1, String s2)
     {
-        static auto s_Method = String::typeof().GetMethod("Concat", "System.String(System.String,System.String)", true).Wrap();
+        static auto s_Method = String::typeof().GetMethod(ConstHash("Concat"), "System.String(System.String,System.String)", true).Wrap();
         return s_Method.Call<String, String, String>(s1, s2);
     }
 
     String String::Empty()
     {
-        static String* s_Ptr = (String*)String::typeof().GetField("Empty", true).GetStaticAddress();
+        static String* s_Ptr = (String*)String::typeof().GetField(ConstHash("Empty"), true).GetStaticAddress();
         return *s_Ptr;
     }
 
@@ -381,7 +395,7 @@ namespace System
     {
         THROW_IF_NULL();
 
-        static auto s_Method = typeof().GetMethod("Replace", "System.String(System.String,System.String)", true).Wrap();
+        static auto s_Method = typeof().GetMethod(ConstHash("Replace"), "System.String(System.String,System.String)", true).Wrap();
         return s_Method.Call<String, String, String, String>(*this, s1, s2);
     }
 
@@ -389,7 +403,7 @@ namespace System
     {
         THROW_IF_NULL();
 
-        static auto s_Method = typeof().GetMethod("ToUpper", "System.String()").Wrap();
+        static auto s_Method = typeof().GetMethod(ConstHash("ToUpper"), "System.String()").Wrap();
         return s_Method.Call<String>(*this);
     }
 
@@ -397,7 +411,7 @@ namespace System
     {
         THROW_IF_NULL();
 
-        static auto s_Method = typeof().GetMethod("ToLower", "System.String()").Wrap();
+        static auto s_Method = typeof().GetMethod(ConstHash("ToLower"), "System.String()").Wrap();
         return s_Method.Call<String>(*this);
     }
 
@@ -414,7 +428,7 @@ namespace System
 
     Exception Exception::New(String message)
     {
-        static auto s_Ctor = typeof().GetMethod(".ctor", "System.Void(System.String)", true).Wrap();
+        static auto s_Ctor = typeof().GetMethod(ConstHash(".ctor"), "System.Void(System.String)", true).Wrap();
 
         Exception ex = Activator::CreateInstance<Exception>();
         s_Ctor.Call<void, Exception, String>(ex, message);
@@ -425,7 +439,7 @@ namespace System
     String Exception::Message() const
     {
         THROW_IF_NULL();
-        static auto s_Method = typeof().GetMethod("get_Message", nullptr, true);
+        static auto s_Method = typeof().GetMethod(ConstHash("get_Message"), nullptr, true);
         return s_Method.GetVirtualImpl(*this).Wrap().Call<String, Exception>(*this);
     }
     
@@ -442,7 +456,7 @@ namespace System
 
     NullReferenceException NullReferenceException::New(String message)
     {
-        static auto s_Ctor = typeof().GetMethod(".ctor", "System.Void(System.String)", true).Wrap();
+        static auto s_Ctor = typeof().GetMethod(ConstHash(".ctor"), "System.Void(System.String)", true).Wrap();
 
         NullReferenceException ex = Activator::CreateInstance<NullReferenceException>();
         s_Ctor.Call<void, NullReferenceException, String>(ex, message);
@@ -463,7 +477,7 @@ namespace System
 
     Type Array<void>::typeof()
     {
-        static Type s_Type = Type::GetType("mscorlib", "System", "Array", true);
+        static Type s_Type = Type::GetType("mscorlib", ConstHash("System"), ConstHash("Array"), true);
         return s_Type;
     }
 
@@ -475,25 +489,25 @@ namespace System
 
     Type Enum::typeof()
     {
-        static Type s_Type = Type::GetType("mscorlib", "System", "Enum", true); 
+        static Type s_Type = Type::GetType("mscorlib", ConstHash("System"), ConstHash("Enum"), true); 
         return s_Type;
     }
 
     Array<UInt32> Enum::GetValues(Type enumType)
     {
-        static auto s_Method = typeof().GetMethod("GetValues", "System.Array(System.Type)", true).Wrap();
+        static auto s_Method = typeof().GetMethod(ConstHash("GetValues"), "System.Array(System.Type)", true).Wrap();
         return s_Method.Call<Array<UInt32>>(enumType);
     }
 
     Array<String> Enum::GetNames(Type enumType)
     {
-        static auto s_Method = typeof().GetMethod("GetNames", "System.String[](System.Type)", true).Wrap();
+        static auto s_Method = typeof().GetMethod(ConstHash("GetNames"), "System.String[](System.Type)", true).Wrap();
         return s_Method.Call<Array<String>>(enumType);
     }
 
     Type MethodInfo::typeof()
     {
-        static Type s_Type = Type::GetType("mscorlib", "System.Reflection", "RuntimeMethodInfo", true);
+        static Type s_Type = Type::GetType("mscorlib", ConstHash("System.Reflection"), ConstHash("RuntimeMethodInfo"), true);
         return s_Type;
     }
 
@@ -501,7 +515,7 @@ namespace System
     {
         THROW_IF_NULL();
 
-        static auto s_Method = typeof().GetMethod("MakeGenericMethod", "System.Reflection.MethodInfo(System.Type[])", true).Wrap();
+        static auto s_Method = typeof().GetMethod(ConstHash("MakeGenericMethod"), "System.Reflection.MethodInfo(System.Type[])", true).Wrap();
         return s_Method.Call<MethodInfo>(*this, arr);
     }
 
@@ -580,7 +594,7 @@ namespace System
 
     Type FieldInfo::typeof()
     {
-        static Type s_Type = Type::GetType("mscorlib", "System.Reflection", "RuntimeFieldInfo", true);
+        static Type s_Type = Type::GetType("mscorlib", ConstHash("System.Reflection"), ConstHash("RuntimeFieldInfo"), true);
         return s_Type;
     }
 
@@ -640,13 +654,13 @@ namespace System
 
     Type List<void>::typeof()
     {
-        static Type s_Type = Type::GetType("mscorlib", "System.Collections.Generic", "List`1", true);
+        static Type s_Type = Type::GetType("mscorlib", ConstHash("System.Collections.Generic"), ConstHash("List`1"), true);
         return s_Type;
     }
 
     Type Dictionary<void>::typeof()
     {
-        static Type s_Type = Type::GetType("mscorlib", "System.Collections.Generic", "Dictionary`2", true);
+        static Type s_Type = Type::GetType("mscorlib", ConstHash("System.Collections.Generic"), ConstHash("Dictionary`2"), true);
         return s_Type;
     }
 }
@@ -654,190 +668,190 @@ namespace System
 // Requests
 namespace System
 {
-    struct TypeRequest 
-    { 
-        const char *Assembly;
-        const char *Namespace;
-        const char *Name; 
-        Type* Out; 
-    };
+    // struct TypeRequest 
+    // { 
+    //     const char *Assembly;
+    //     const char *Namespace;
+    //     const char *Name; 
+    //     Type* Out; 
+    // };
 
-    struct MethodRequest 
-    { 
-        Type* Type; 
-        const char *Name;
-        const char *Sig; 
-        MethodInfo* Out; 
-    };
+    // struct MethodRequest 
+    // { 
+    //     Type* Type; 
+    //     const char *Name;
+    //     const char *Sig; 
+    //     MethodInfo* Out; 
+    // };
 
-    struct MethodWrapperRequest 
-    { 
-        Type* Type; 
-        const char *Name;
-        const char *Sig; 
-        int Flags; 
-        MethodInfoWrapper* Out; 
-    };
+    // struct MethodWrapperRequest 
+    // { 
+    //     Type* Type; 
+    //     const char *Name;
+    //     const char *Sig; 
+    //     int Flags; 
+    //     MethodInfoWrapper* Out; 
+    // };
 
-    struct FieldOffsetRequest 
-    { 
-        Type* Type; 
-        const char* Name; 
-        Int32* Out; 
-    };
+    // struct FieldOffsetRequest 
+    // { 
+    //     Type* Type; 
+    //     const char* Name; 
+    //     Int32* Out; 
+    // };
 
-    struct StaticFieldRequest 
-    { 
-        Type* Type; 
-        const char* Name; 
-        IntPtr* Out; 
-    };
+    // struct StaticFieldRequest 
+    // { 
+    //     Type* Type; 
+    //     const char* Name; 
+    //     IntPtr* Out; 
+    // };
 
-    struct EnumRequest 
-    { 
-        Type* Type; 
-        const char* Name; 
-        UInt32* Out; 
-    };
+    // struct EnumRequest 
+    // { 
+    //     Type* Type; 
+    //     const char* Name; 
+    //     UInt32* Out; 
+    // };
 
-    static Vector<System::TypeRequest>& GetTypeRequests()
-    {
-        static Vector<System::TypeRequest> s_Vector;
-        return s_Vector;
-    }
+    // static Vector<System::TypeRequest>& GetTypeRequests()
+    // {
+    //     static Vector<System::TypeRequest> s_Vector;
+    //     return s_Vector;
+    // }
 
-    static Vector<System::MethodRequest>& GetMethodRequests()
-    {
-        static Vector<System::MethodRequest> s_Vector;
-        return s_Vector;
-    }
+    // static Vector<System::MethodRequest>& GetMethodRequests()
+    // {
+    //     static Vector<System::MethodRequest> s_Vector;
+    //     return s_Vector;
+    // }
 
-    static Vector<System::MethodWrapperRequest>& GetMethodWrapperRequests()
-    {
-        static Vector<System::MethodWrapperRequest> s_Vector;
-        return s_Vector;
-    }
+    // static Vector<System::MethodWrapperRequest>& GetMethodWrapperRequests()
+    // {
+    //     static Vector<System::MethodWrapperRequest> s_Vector;
+    //     return s_Vector;
+    // }
 
-    static Vector<System::FieldOffsetRequest>& GetFieldOffsetRequests()
-    {
-        static Vector<System::FieldOffsetRequest> s_Vector;
-        return s_Vector;
-    }
+    // static Vector<System::FieldOffsetRequest>& GetFieldOffsetRequests()
+    // {
+    //     static Vector<System::FieldOffsetRequest> s_Vector;
+    //     return s_Vector;
+    // }
 
-    static Vector<System::StaticFieldRequest>& GetStaticFieldRequests()
-    {
-        static Vector<System::StaticFieldRequest> s_Vector;
-        return s_Vector;
-    }
+    // static Vector<System::StaticFieldRequest>& GetStaticFieldRequests()
+    // {
+    //     static Vector<System::StaticFieldRequest> s_Vector;
+    //     return s_Vector;
+    // }
 
-    static Vector<System::EnumRequest>& GetEnumRequests()
-    {
-        static Vector<System::EnumRequest> s_Vector;
-        return s_Vector;
-    }
+    // static Vector<System::EnumRequest>& GetEnumRequests()
+    // {
+    //     static Vector<System::EnumRequest> s_Vector;
+    //     return s_Vector;
+    // }
 
-    void HandleMetadataRequests()
-    {
-        for (TypeRequest& request : GetTypeRequests())
-            *request.Out = System::Type::GetType(request.Assembly, request.Namespace, request.Name, true);
-        for (MethodRequest& request : GetMethodRequests())
-            *request.Out = request.Type->GetMethod(request.Name, request.Sig, true);
-        for (MethodWrapperRequest& request : GetMethodWrapperRequests())
-            *request.Out = request.Type->GetMethod(request.Name, request.Sig, true).Wrap(request.Flags);
-        for (FieldOffsetRequest& request : GetFieldOffsetRequests())
-            *request.Out = request.Type->GetField(request.Name, true).GetFieldOffset();
-        for (StaticFieldRequest& request : GetStaticFieldRequests())
-            *request.Out = request.Type->GetField(request.Name, true).GetStaticAddress();
-        for (EnumRequest& request : GetEnumRequests())
-        {
-            System::FieldInfo field = request.Type->GetField(request.Name, true);
-            HAX_ASSERT(field.IsLiteral());
-            field.GetStaticValue(request.Out);
-        }
-    }
+    // void HandleMetadataRequests()
+    // {
+    //     for (TypeRequest& request : GetTypeRequests())
+    //         *request.Out = System::Type::GetType(request.Assembly, request.Namespace, request.Name, true);
+    //     for (MethodRequest& request : GetMethodRequests())
+    //         *request.Out = request.Type->GetMethod(request.Name, request.Sig, true);
+    //     for (MethodWrapperRequest& request : GetMethodWrapperRequests())
+    //         *request.Out = request.Type->GetMethod(request.Name, request.Sig, true).Wrap(request.Flags);
+    //     for (FieldOffsetRequest& request : GetFieldOffsetRequests())
+    //         *request.Out = request.Type->GetField(request.Name, true).GetFieldOffset();
+    //     for (StaticFieldRequest& request : GetStaticFieldRequests())
+    //         *request.Out = request.Type->GetField(request.Name, true).GetStaticAddress();
+    //     for (EnumRequest& request : GetEnumRequests())
+    //     {
+    //         System::FieldInfo field = request.Type->GetField(request.Name, true);
+    //         HAX_ASSERT(field.IsLiteral());
+    //         field.GetStaticValue(request.Out);
+    //     }
+    // }
 
-    TypeRequest& RequestType(const char* assembly, const char* namespaze, const char* name)
-    {
-        auto& requests = GetTypeRequests();
-        requests.PushBack(TypeRequest{.Assembly = assembly,
-            .Namespace = namespaze, 
-            .Name = name});
-        return requests.Last();
-    }
+    // TypeRequest& RequestType(const char* assembly, const char* namespaze, const char* name)
+    // {
+    //     auto& requests = GetTypeRequests();
+    //     requests.PushBack(TypeRequest{.Assembly = assembly,
+    //         .Namespace = namespaze, 
+    //         .Name = name});
+    //     return requests.Last();
+    // }
 
-    MethodRequest& RequestMethod(System::Type& type, const char* name, const char* sig)
-    {
-        auto& requests = GetMethodRequests();
-        requests.PushBack(MethodRequest{.Type = &type,
-            .Name = name,
-            .Sig = sig});
-        return requests.Last();
-    }
+    // MethodRequest& RequestMethod(System::Type& type, const char* name, const char* sig)
+    // {
+    //     auto& requests = GetMethodRequests();
+    //     requests.PushBack(MethodRequest{.Type = &type,
+    //         .Name = name,
+    //         .Sig = sig});
+    //     return requests.Last();
+    // }
 
-    MethodWrapperRequest& RequestMethodWrapper(System::Type& type, const char* name, const char* sig, int flags)
-    {
-        auto& requests = GetMethodWrapperRequests();//!
-        requests.PushBack(MethodWrapperRequest{.Type = &type,
-            .Name = name,
-            .Sig = sig,
-            .Flags = flags});
-        return requests.Last();
-    }
+    // MethodWrapperRequest& RequestMethodWrapper(System::Type& type, const char* name, const char* sig, int flags)
+    // {
+    //     auto& requests = GetMethodWrapperRequests();//!
+    //     requests.PushBack(MethodWrapperRequest{.Type = &type,
+    //         .Name = name,
+    //         .Sig = sig,
+    //         .Flags = flags});
+    //     return requests.Last();
+    // }
 
-    FieldOffsetRequest& RequestFieldOffset(System::Type& type, const char* name)
-    {
-        auto& requests = GetFieldOffsetRequests();
-        requests.PushBack(FieldOffsetRequest{.Type = &type,
-            .Name = name});
-        return requests.Last();
-    }
+    // FieldOffsetRequest& RequestFieldOffset(System::Type& type, const char* name)
+    // {
+    //     auto& requests = GetFieldOffsetRequests();
+    //     requests.PushBack(FieldOffsetRequest{.Type = &type,
+    //         .Name = name});
+    //     return requests.Last();
+    // }
 
-    StaticFieldRequest& RequestStaticField(System::Type& type, const char* name)
-    {
-        auto& requests = GetStaticFieldRequests();
-        requests.PushBack(StaticFieldRequest{.Type = &type,
-            .Name = name});
-        return requests.Last();
-    }
+    // StaticFieldRequest& RequestStaticField(System::Type& type, const char* name)
+    // {
+    //     auto& requests = GetStaticFieldRequests();
+    //     requests.PushBack(StaticFieldRequest{.Type = &type,
+    //         .Name = name});
+    //     return requests.Last();
+    // }
 
-    EnumRequest& RequestEnum(System::Type& type, const char* name)
-    {
-        auto& requests = GetEnumRequests();
-        requests.PushBack(EnumRequest{.Type = &type,
-            .Name = name});
-        return requests.Last();
-    }
+    // EnumRequest& RequestEnum(System::Type& type, const char* name)
+    // {
+    //     auto& requests = GetEnumRequests();
+    //     requests.PushBack(EnumRequest{.Type = &type,
+    //         .Name = name});
+    //     return requests.Last();
+    // }
 
 
-    Int32::Int32(FieldOffsetRequest& req)
-    {
-        req.Out = this;
-    }
+    // Int32::Int32(FieldOffsetRequest& req)
+    // {
+    //     req.Out = this;
+    // }
 
-    UInt32::UInt32(EnumRequest& req) 
-    { 
-        req.Out = this; 
-    }
+    // UInt32::UInt32(EnumRequest& req) 
+    // { 
+    //     req.Out = this; 
+    // }
 
-    IntPtr::IntPtr(StaticFieldRequest& req) 
-    { 
-        req.Out = this;
-    }
+    // IntPtr::IntPtr(StaticFieldRequest& req) 
+    // { 
+    //     req.Out = this;
+    // }
 
-    Type::Type(System::TypeRequest& req) : Object(null) 
-    { 
-        req.Out = this;
-    }
+    // Type::Type(System::TypeRequest& req) : Object(null) 
+    // { 
+    //     req.Out = this;
+    // }
 
-    MethodInfo::MethodInfo(MethodRequest& req) : Object(null) 
-    { 
-        req.Out = this; 
-    }
+    // MethodInfo::MethodInfo(MethodRequest& req) : Object(null) 
+    // { 
+    //     req.Out = this; 
+    // }
 
-    MethodInfoWrapper::MethodInfoWrapper(MethodWrapperRequest& req) 
-    { 
-        req.Out = this; 
-    }
+    // MethodInfoWrapper::MethodInfoWrapper(MethodWrapperRequest& req) 
+    // { 
+    //     req.Out = this; 
+    // }
 }
 
 // Internal
