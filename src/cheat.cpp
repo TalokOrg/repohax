@@ -22,16 +22,6 @@ static Path GetGameDataDir()
     return dir;
 }
 
-static Path GetConfigPath()
-{
-    return GetGameDataDir().Append(L"config.ini");
-}
-
-static Path GetLogPath()
-{
-    return GetGameDataDir().Append(L"logs.txt");
-}
-
 #define WIDEN_IMPL(x) L##x
 #define WIDEN(x) WIDEN_IMPL(#x)
 #define INI_BOOL(s, x) Ini::AddEntry(s, WIDEN(x), &S-> ## x, Ini::FileWrite_Bool, Ini::FileRead_Bool);
@@ -40,8 +30,7 @@ static Path GetLogPath()
 
 static void SetupIni()
 {
-    Path path = GetConfigPath();
-    Ini::Init(path);
+    Ini::Init(GetGameDataDir().Append(L"config.ini"));
 
     INI_BOOL(L"Settings", UseConsole);
     INI_INT(L"Settings", VkOpenClose);
@@ -205,18 +194,12 @@ static DWORD Start(LPVOID g_hModule)
     S = new Storage();
     S->DllHandle = (HMODULE)g_hModule;
     S->Lang = GetLangFromSystem();
-    S->ExitEvent = CreateEventW(
-        NULL,
-        TRUE,
-        FALSE,
-        L"Local\\repo_Disable"
-    );
+    S->ExitEvent = CreateEventW(NULL, TRUE, FALSE, L"Local\\repo_Disable");
     HAX_PANIC(S->ExitEvent, 0, L"CreateEventW %d", ::GetLastError());
 
     SetupIni();
 
-    Path path = GetLogPath();
-    Log::Init(path);
+    Log::Init(GetGameDataDir().Append(L"logs.txt"));
 
     UINT attempt = 0;
     while (true)
@@ -259,19 +242,22 @@ static DWORD Start(LPVOID g_hModule)
 
     HookGameFuncs();
 
-    ::WaitForSingleObject(S->ExitEvent, INFINITE);
+    WaitForSingleObject(S->ExitEvent, INFINITE);
     while (Core::Inited() || Graphics::Dx11::Inited())
-        ::Sleep(200);
+        Sleep(200);
 
     UnhookGraphicsDx11();
     UnhookGameFuncs();
     UnhookWinProcs();
-    ::Sleep(1000);
+    Sleep(1000);
 
-    ::CloseHandle(S->ExitEvent);
+    CloseHandle(S->ExitEvent);
     Hook::Shutdown();
 
     delete S;
+
+    Log::Close();
+    Ini::Shutdown();
 
     #ifdef _DEBUG
     ::FreeLibraryAndExitThread((HMODULE)g_hModule, 0);

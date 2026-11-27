@@ -2,6 +2,7 @@
 
 #include "game_classes_decl.h"
 #include "haxsdk/unity/modules/unity_core.h"
+#include "haxsdk/unity/modules/unity_physics.h"
 #include "overlay/localization.h"
 
 enum class UpgradeType : int { Rest, Jump, Range, Speed, Stamina, Strength, Tumble, Wings, Health, Map, Climb, Battery, N };
@@ -76,6 +77,12 @@ struct CosmeticBoxEspData
     ::Vector2        Pos;
     float               Distance;
     int                 Rarity;
+};
+
+struct EnemyInfo
+{
+    EnemySlowMouth SlowMouth;
+    Vector<Unity::Collider>* Colliders;
 };
 
 struct Storage
@@ -178,6 +185,7 @@ struct Storage
     ::Unity::Material                   HeadChamsMat;
 
     HashMap<Unity::Object, Vector<Unity::MeshRenderer>*> CachedMeshes;
+    HashMap<Unity::Object, EnemyInfo> CachedEnemies;
 
     // Valuables
     bool                                ValuablesEsp;

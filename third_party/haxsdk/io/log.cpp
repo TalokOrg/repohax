@@ -36,6 +36,15 @@ void Log::Init(const Path& path)
     }
 }
 
+void Log::Close()
+{
+    if (Inited())
+    {
+        Log::Flush();
+        FileSystem::Close(g_File);
+    }
+}
+
 bool Log::Inited()
 {
     return (bool)g_File;

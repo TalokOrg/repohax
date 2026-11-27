@@ -7,7 +7,7 @@
 #include "io/log.h"
 #include "types.h"
 
-[[noreturn]] void Panic(const c8* file, i32 line, const c16* fmt, ...)
+[[noreturn]] void Panic(SourceFile file, i32 line, const c16* fmt, ...)
 {
     c16 msgBuf[512];
     va_list args;
@@ -15,7 +15,7 @@
     ::StringCchVPrintfW(msgBuf, _countof(msgBuf), fmt, args);
     va_end(args);
 
-    Log::Error(L"PANIC (%hs:%d): %ls", file, line, msgBuf);
+    Log::Error(L"PANIC (%hs:%d): %ls", file.Name, line, msgBuf);
 
     if (::IsDebuggerPresent())
         __debugbreak();

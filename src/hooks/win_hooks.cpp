@@ -248,6 +248,7 @@ static LRESULT Hooked_Wndproc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam
     if (uMsg == WM_USER)
         g_MenuVisible ? CloseMenu() : OpenMenu();
 
+    #ifdef _DEBUG
     if (uMsg == WM_KEYDOWN && wParam == VK_END)
     {
         if (g_MenuVisible)
@@ -255,6 +256,7 @@ static LRESULT Hooked_Wndproc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam
         S->Shutdown = true;
         ::SetEvent(S->ExitEvent);
     }
+    #endif
 
     if (Core::HandleMessage(hWnd, uMsg, wParam, lParam))
         return 0;
@@ -304,34 +306,34 @@ static void OpenMenu()
 {
     S->MenuVisible = true;
     POINT pos;
-    ::GetCursorPos(&pos);
+    GetCursorPos(&pos);
 
     if (!g_ForceCursorVisible)
     {
-        int count = ::ShowCursor(TRUE);
+        int count = ShowCursor(TRUE);
         g_OrigCursorVisible = count > 0;
 
         while (count != 0)
-            count = ::ShowCursor(count > 0 ? FALSE : TRUE);
+            count = ShowCursor(count > 0 ? FALSE : TRUE);
 
         g_ForceCursorVisible = true;
     }
 
     if (!g_ForceCustomCursorTex)
     {
-        g_OrigMouseTexture = ::GetCursor();
+        g_OrigMouseTexture = GetCursor();
         if (auto opt = Cursor::OsHandle())
-            ::SetCursor((HCURSOR)*opt);
+            SetCursor((HCURSOR)*opt);
         g_ForceCustomCursorTex = true;
     }
 
     if (!g_ForceCursorUnclip)
     {
         RECT clipArea;
-        if (::GetClipCursor(&clipArea))
+        if (GetClipCursor(&clipArea))
             g_OrigClipArea = clipArea;
 
-        ::ClipCursor(nullptr);
+        ClipCursor(nullptr);
 
         g_ForceCursorUnclip = true;
     }
@@ -339,7 +341,7 @@ static void OpenMenu()
     if (S->LastCursorPos.HasValue())
     {
         POINT pt = S->LastCursorPos.Value();
-        ::ClientToScreen((HWND)S->Hwnd, &pt);
+        ClientToScreen((HWND)S->Hwnd, &pt);
         SetCursorPos(pt.x, pt.y);
     }
 

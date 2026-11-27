@@ -1172,6 +1172,10 @@ static void Hooked_ValuableDirector_Awake(void* __this)
     for (auto& p : S->CachedMeshes)
         delete p.Value;
     S->CachedMeshes.Clear();
+
+    for (auto& p : S->CachedEnemies)
+        delete p.Value.Colliders;
+    S->CachedEnemies.Clear();
 }
 
 static Unity::Rect CalcBoundsInScreenSpace(const Unity::Bounds& bigBounds, Unity::Camera cam)
@@ -1223,7 +1227,7 @@ static Unity::Rect CalcBoundsInScreenSpace(const Unity::Bounds& bigBounds, Unity
     return Unity::Rect::MinMaxRect(x, y, x2, y2);
 }
 
-::Optional<EnemyEspData> ParseEnemyEspData(Enemy enemy)
+Optional<EnemyEspData> ParseEnemyEspData(Enemy enemy)
 {
     GameDirector gameDir = GameDirector::instance();
     Unity::Camera mainCam = gameDir != null ? gameDir.MainCamera() : null;
@@ -1239,40 +1243,81 @@ static Unity::Rect CalcBoundsInScreenSpace(const Unity::Bounds& bigBounds, Unity
         return {};
 
     System::String rawParentName = parent.enemyName();
-    if (rawParentName != null && rawParentName == L"Spewer")
+
+    EnemyInfo& info = S->CachedEnemies.FindOrAdd(enemy);
+
+    if (info.SlowMouth == null && rawParentName != null && rawParentName == L"Spewer")
+        info.SlowMouth = enemy.GetComponent<EnemySlowMouth>();
+
+    if (info.SlowMouth != null && info.SlowMouth.attachedTimer() > 0.f)
+        return {};
+
+    // Один раз собираем все коллайдеры врага (либо из PhysGrabObject, либо из иерархии)
+    if (info.Colliders == nullptr)
     {
-        EnemySlowMouth comp = enemy.GetComponent<EnemySlowMouth>();
-        if (comp != null && comp.attachedTimer() > 0.f)
-            return {};
+        info.Colliders = new Vector<Unity::Collider>(); // Или твой аллокатор
+
+        if (EnemyRigidbody rb = enemy.Rigidbody(); rb != null)
+        {
+            if (PhysGrabObject grabObj = rb.physGrabObject(); grabObj != null)
+            {
+                if (auto colList = grabObj.colliders(); colList != null)
+                {
+                    for (Unity::Transform colTr : colList)
+                    {
+                        if (!colTr)
+                            continue;
+
+                        if (Unity::Collider col = colTr.GetComponent<Unity::Collider>(); col != null)
+                            info.Colliders->PushBack(col);
+                    }
+                }
+            }
+        }
+        else
+        {
+            Unity::Transform tr = enemy.GetTransform();
+            if (tr != null && tr.GetChildCount() > 1)
+            {
+                Unity::Transform child1 = tr.GetChild(1);
+                if (child1 != null && child1.GetChildCount() > 0)
+                {
+                    Unity::Transform child0 = child1.GetChild(0);
+                    if (child0 != null)
+                    {
+                        if (Unity::Collider col = child0.GetComponent<Unity::Collider>(); col != null)
+                            info.Colliders->PushBack(col);
+                    }
+                }
+            }
+        }
     }
 
-    Unity::Transform centerTr = enemy.CenterTransform();
-    Unity::Bounds enemyBounds{centerTr != null ? centerTr.GetPosition() : enemy.GetTransform().GetPosition(), Unity::Vector3()};
-    if (EnemyRigidbody rb = enemy.Rigidbody(); rb != null)
+    Unity::Bounds enemyBounds;
+    bool hasValidBounds = false;
+
+    for (Unity::Collider col : *info.Colliders)
     {
-        PhysGrabObject grabObj = rb.physGrabObject();
-        if (grabObj == null)
-            return {};
+        if (col == null || !col.GetEnabled())
+            continue;
 
-        enemyBounds = Unity::Bounds(grabObj.centerPoint(), grabObj.boundingBox());
+        Unity::Bounds b = col.GetBounds();
+        if (b.Extents.X <= 0.001f && b.Extents.Y <= 0.001f && b.Extents.Z <= 0.001f)
+            continue;
+
+        if (!hasValidBounds)
+        {
+            enemyBounds = b;
+            hasValidBounds = true;
+        }
+        else
+        {
+            enemyBounds.Encapsulate(b);
+        }
     }
-    else
-    {
-        Unity::Transform tr = enemy.GetTransform();
-        if (tr.GetChildCount() <= 1)
-            return {};
 
-        Unity::Transform child1 = tr.GetChild(1);
-        if (child1 == null || child1.GetChildCount() <= 0)
-            return {};
-
-        Unity::Transform child0 = child1.GetChild(0);
-        Unity::Collider col = child0 != null ? child0.GetComponent<Unity::Collider>() : null;
-        if (col == null)
-            return {};
-
-        enemyBounds = col.GetBounds();
-    }
+    if (!hasValidBounds)
+        return {};
 
     Unity::Rect bounds = CalcBoundsInScreenSpace(enemyBounds, mainCam);
     Unity::Rect screenRect{0.f, 0.f, S->ScreenWidth, S->ScreenHeight};

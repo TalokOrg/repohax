@@ -6,6 +6,7 @@
 namespace Log
 {
     void Init(const Path& path);
+    void Close();
     bool Inited();
     void Flush();
     void Info(const c16* fmt, ...);

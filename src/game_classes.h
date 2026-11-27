@@ -1,4 +1,5 @@
 #include "game_classes_decl.h"
+#include "haxsdk/unity/modules/unity_core.h"
 BEGIN_CLASS_BASE_EX(PrefabRef, System, Object)
     META("Assembly-CSharp", "", "PrefabRef");
     CUSTOM_CODE(Unity::GameObject Prefab() { THROW_IF_NULL(); return s_get_Prefab.Call<Unity::GameObject>(*this); })
@@ -244,6 +245,7 @@ BEGIN_CLASS_BASE_EX(PhysGrabObject, Unity, Behaviour)
     FIELD(centerPoint, Unity::Vector3);
     FIELD(boundingBox, Unity::Vector3);
     FIELD(midPoint, Unity::Vector3);
+    FIELD(colliders, System::List<Unity::Transform>);
     FIELD(impactDetector, PhysGrabObjectImpactDetector);
     METHOD_WRAPPER(PhysicsGrabbingManipulation);
 END_CLASS();

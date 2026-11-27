@@ -80,8 +80,13 @@
 //      offsets.
 //
 
-#pragma data_seg(".detourd")
-#pragma const_seg(".detourc")
+// NOTE (SDK customization): upstream Detours emits its static tables into the
+// custom sections ".detourd" / ".detourc" via the data/const segment pragmas.
+// Non-standard sections force a manual mapper to know about them explicitly; if
+// they are skipped the dispatch tables below stay zeroed (pfCopy == nullptr) and
+// DetourCopyInstruction faults on the very first call. Removing the pragmas keeps
+// the read-only tables in the regular ".rdata" section and the few mutable statics
+// in ".data", which every mapper already handles. Functionally identical.
 
 //////////////////////////////////////////////////// X86 and X64 Disassembler.
 //
