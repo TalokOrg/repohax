@@ -1,9 +1,6 @@
 #pragma once
 
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-
-#include <Windows.h>
+#include <windows.h>
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <dxgi1_5.h>
@@ -20,4 +17,4 @@
 
 #include <haxsdk/include.h>
 #include <haxsdk/unity/unity.h>
-#include <haxsdk/hooks/hook.h>
+#include <haxsdk/hook/hook.h>
